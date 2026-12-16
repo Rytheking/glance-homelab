@@ -145,6 +145,10 @@ def refresher():
         with LOCK: SNAP,SNAPH,SNAPL=s,h,l
         time.sleep(60)
 LOCAL={"127.0.0.1","::1"}
+# A page load fires 10+ widget requests at once. The stdlib default backlog of 5 overflowed, and the kernel
+# retried dropped connections after 1 s, so cold pages took ~1 s. 128 removes that.
+ThreadingHTTPServer.request_queue_size=128
+ThreadingHTTPServer.daemon_threads=True
 class H(BaseHTTPRequestHandler):
     def log_message(self,*a): pass
     def do_GET(self):
@@ -155,11 +159,11 @@ class H(BaseHTTPRequestHandler):
         elif p=="/home": body=SNAPH
         elif p=="/homelab": body=SNAPL
         elif p=="/bitbucket":
-            body=bitbucket.build()
+            body=extras._cached("bitbucket",120,bitbucket.build)   # refreshed in the background, never blocks Glance
         elif p=="/jira":
-            body=jira.build()
+            body=extras._cached("jira",240,jira.build)
         elif p=="/workcal":
-            body=workcal.build()
+            body=extras._cached("workcal",60,workcal.build)
         elif p=="/clock": body=extras.clock()
         elif p=="/onthisday": body=extras.onthisday()
         elif p=="/stoic": body=stoic.today()
@@ -174,7 +178,7 @@ class H(BaseHTTPRequestHandler):
         elif p=="/seerr":
             body=extras.seerr()
         elif p in ("/tasks","/tasks/work","/tasks/personal"):
-            t=tasks.build(); k=p.rsplit("/",1)[-1]
+            t=extras._cached("tasks",60,tasks.build); k=p.rsplit("/",1)[-1]
             body=t if k=="tasks" or not t.get("ok") else {"ok":True,"date":t["date"],k:t[k]}
         else: self.send_response(404); self.end_headers(); return
         with LOCK: data=json.dumps(body).encode()
@@ -218,4 +222,12 @@ def _do_post(self):
 H.do_POST=_do_post
 if __name__=="__main__":
     threading.Thread(target=refresher,daemon=True).start()
+    def warm():   # build every cached feed once at startup so the first page load after a restart is fast
+        for f in (extras.jellyfin,extras.seerr,extras.money,extras.onthisday,community.mealie,community.karakeep,
+                  community.seerr_trending,community.seerr_users,community.aircraft,media.build,
+                  lambda: extras._cached("tasks",60,tasks.build),lambda: extras._cached("workcal",60,workcal.build),
+                  lambda: extras._cached("jira",240,jira.build),lambda: extras._cached("bitbucket",120,bitbucket.build)):
+            try: f()
+            except Exception: pass
+    threading.Thread(target=warm,daemon=True).start()
     ThreadingHTTPServer((os.environ.get("AGENT_BIND","0.0.0.0"),int(os.environ.get("AGENT_PORT","5008"))),H).serve_forever()

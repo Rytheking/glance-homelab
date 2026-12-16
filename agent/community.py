@@ -139,8 +139,9 @@ def todoist_close(task_id):
                                  headers={"Authorization": "Bearer " + os.environ.get("TODOIST_API_KEY", "")})
     urllib.request.urlopen(req, timeout=10).read()
     try:
-        import tasks
+        import tasks, extras
         tasks._C.clear()
+        extras._C.pop("tasks", None)   # also drop the outer cache so the completed task disappears
     except Exception:
         pass
     return {"ok": True}
