@@ -1,0 +1,1127 @@
+theme:
+  background-color: 240 21 15
+  contrast-multiplier: 1.2
+  primary-color: 217 92 83
+  positive-color: 115 54 76
+  negative-color: 347 70 65
+  custom-css-file: /assets/user.css
+
+server:
+  assets-path: /opt/glance/assets
+
+branding:
+  custom-footer: |
+    <p><a href="/_edit/">✎ Edit layout</a></p>
+
+pages:
+  - name: Focus
+    columns:
+      - size: small
+        widgets:
+          - type: clock
+            hour-format: 12h
+            timezones:
+              - timezone: America/Denver
+                label: ${HOME_CITY}
+
+          - type: custom-api
+            title: Time
+            cache: 1m
+            url: http://localhost:5008/clock
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              {{ range .JSON.Array "bars" }}
+              <div class="gl-bar"><span class="color-subdue">{{ .String "name" }}</span><div class="track"><div class="fill" style="width:{{ .Float "pct" }}%"></div></div><span class="pct">{{ printf "%.0f" (.Float "pct") }}%</span></div>
+              {{ end }}
+              {{ range .JSON.Array "countdowns" }}
+              <div class="gl-count" data-popover-type="html" data-popover-position="above">
+                <div data-popover-html><div class="size-h6">{{ .String "date" }}<br>{{ .String "weeks" }} weeks · {{ .Int "weekdays" }} weekdays{{ if .String "note" }}<br><span class="color-subdue">{{ .String "note" }}</span>{{ end }}</div></div>
+                {{ if .Bool "now" }}<span class="big">now</span>{{ else }}<span class="big">{{ .Int "days" }}</span><span class="color-subdue">days</span>{{ end }}
+                <span class="color-highlight" style="margin-left:auto">{{ .String "name" }}</span>
+              </div>
+              {{ end }}
+              {{ end }}
+
+          - type: weather
+            location: ${WEATHER_LOCATION}
+            units: imperial
+
+          - type: calendar
+            first-day-of-week: monday
+
+      - size: full
+        widgets:
+          - type: custom-api
+            title: Needs Attention
+            cache: 5m
+            url: http://localhost:5008/status
+            template: |
+              {{ if and (eq .Response.StatusCode 200) (.JSON.Exists "attention") (.JSON.Exists "generated") }}
+                {{ $items := .JSON.Array "attention" }}
+                {{ if eq (len $items) 0 }}
+                  <p class="color-positive size-h4">✓ All clear — nothing needs attention</p>
+                {{ else }}
+                  <div class="flex justify-between items-center margin-bottom-10">
+                    <span class="size-h5 color-subdue">{{ len $items }} item(s)</span>
+                    <span class="size-h6 color-subdue">checked {{ .JSON.String "updated" }}</span>
+                  </div>
+                  <ul class="list list-gap-2 collapsible-container" data-collapse-after="7">
+                  {{ range $items }}
+                    <li class="flex items-center" style="gap:9px;padding:3px 0">
+                      <span style="font-size:0.7rem;color:{{ if eq (.String "sev") "down" }}var(--color-negative){{ else if eq (.String "sev") "warn" }}var(--color-primary){{ else }}var(--color-primary){{ end }}">{{ if eq (.String "sev") "down" }}⛔{{ else if eq (.String "sev") "warn" }}⚠{{ else }}⬆{{ end }}</span>
+                      <span>{{ .String "text" }}</span>
+                    </li>
+                  {{ end }}
+                  </ul>
+                {{ end }}
+              {{ else }}
+                <p class="color-negative">Attention check unavailable</p>
+              {{ end }}
+
+          - type: custom-api
+            title: Today
+            cache: 2m
+            url: http://localhost:5008/tasks/personal
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              {{ $t := .JSON.Array "personal.items" }}
+              <div class="flex justify-between items-baseline" style="margin-bottom:8px">
+                <span class="size-h5 color-subdue">{{ .JSON.Int "personal.count" }} for today{{ if gt (.JSON.Int "personal.overdue") 0 }} · <span class="color-negative">{{ .JSON.Int "personal.overdue" }} overdue</span>{{ end }}</span>
+                <a class="size-h6 color-primary" href="https://app.todoist.com/app/today" target="_blank" rel="noreferrer">Todoist</a>
+              </div>
+              {{ if eq (len $t) 0 }}<p class="color-positive">Nothing due today</p>{{ end }}
+              <ul class="list collapsible-container" data-collapse-after="8">
+              {{ range $t }}
+                <li style="display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--color-separator)">
+                  <button class="gl-check" title="Complete" data-id="{{ .String "id" }}" style="border-color:{{ if eq (.Int "p") 1 }}hsl(0 75% 62%){{ else if eq (.Int "p") 2 }}hsl(32 90% 58%){{ else if eq (.Int "p") 3 }}hsl(215 85% 65%){{ else }}var(--color-text-subdue){{ end }}" onclick="var b=this;b.disabled=true;fetch('/_agent/todoist/'+b.dataset.id+'/close',{method:'POST',redirect:'manual'}).then(function(r){if(r.status===204){var li=b.closest('li');li.style.transition='opacity .3s';li.style.opacity='0';setTimeout(function(){li.remove()},300)}else{b.disabled=false;b.title='Failed ('+r.status+')'}}).catch(function(){b.disabled=false})"></button>
+                  <a href="{{ .String "url" }}" target="_blank" rel="noreferrer" class="color-highlight" style="flex:1">{{ .String "content" }}</a>
+                  <span class="size-h6 color-subdue" style="flex:none;text-align:right;white-space:nowrap">{{ if .Bool "overdue" }}<span class="color-negative">{{ .String "late" }}</span> · {{ end }}{{ if .String "time" }}{{ .String "time" }} · {{ end }}{{ .String "project" }}</span>
+                </li>
+              {{ end }}
+              </ul>
+              {{ else }}<p class="color-negative">Todoist unavailable</p>{{ end }}
+
+          - type: custom-api
+            title: Work
+            cache: 2m
+            url: http://localhost:5008/tasks/work
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              {{ $t := .JSON.Array "work.items" }}
+              <div class="flex justify-between items-baseline" style="margin-bottom:8px">
+                <span class="size-h5 color-subdue">{{ .JSON.Int "work.count" }} for today{{ if gt (.JSON.Int "work.overdue") 0 }} · <span class="color-negative">{{ .JSON.Int "work.overdue" }} overdue</span>{{ end }}</span>
+                <a class="size-h6 color-primary" href="https://app.todoist.com/app/today" target="_blank" rel="noreferrer">Todoist</a>
+              </div>
+              {{ if eq (len $t) 0 }}<p class="color-positive">No work tasks due</p>{{ end }}
+              <ul class="list collapsible-container" data-collapse-after="8">
+              {{ range $t }}
+                <li style="display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--color-separator)">
+                  <button class="gl-check" title="Complete" data-id="{{ .String "id" }}" style="border-color:{{ if eq (.Int "p") 1 }}hsl(0 75% 62%){{ else if eq (.Int "p") 2 }}hsl(32 90% 58%){{ else if eq (.Int "p") 3 }}hsl(215 85% 65%){{ else }}var(--color-text-subdue){{ end }}" onclick="var b=this;b.disabled=true;fetch('/_agent/todoist/'+b.dataset.id+'/close',{method:'POST',redirect:'manual'}).then(function(r){if(r.status===204){var li=b.closest('li');li.style.transition='opacity .3s';li.style.opacity='0';setTimeout(function(){li.remove()},300)}else{b.disabled=false;b.title='Failed ('+r.status+')'}}).catch(function(){b.disabled=false})"></button>
+                  <a href="{{ .String "url" }}" target="_blank" rel="noreferrer" class="color-highlight" style="flex:1">{{ .String "content" }}</a>
+                  <span class="size-h6 color-subdue" style="flex:none;text-align:right;white-space:nowrap">{{ if .Bool "overdue" }}<span class="color-negative">{{ .String "late" }}</span> · {{ end }}{{ if .String "time" }}{{ .String "time" }} · {{ end }}{{ .String "project" }}</span>
+                </li>
+              {{ end }}
+              </ul>
+              {{ else }}<p class="color-negative">Todoist unavailable</p>{{ end }}
+
+          - type: split-column
+            max-columns: 2
+            widgets:
+              - type: custom-api
+                title: Daily Scripture
+                cache: 24h
+                url: https://bible-api.com/data/web/random
+                template: |
+                  <p class="size-h3 color-highlight">{{ .JSON.String "random_verse.book" }} {{ .JSON.String "random_verse.chapter" }}:{{ .JSON.String "random_verse.verse" }}</p>
+                  <p class="size-h4 color-paragraph">{{ .JSON.String "random_verse.text" }}</p>
+
+              - type: custom-api
+                title: Daily Stoic
+                cache: 1h
+                url: http://localhost:5008/stoic
+                template: |
+                  {{ $q := .JSON.String "text" }}
+                  {{ if $q }}
+                    <p class="size-h3 color-highlight">{{ .JSON.String "author" }}</p>
+                    <p class="size-h4 color-paragraph">{{ $q }}</p>
+                  {{ else }}<p class="color-subdue">No quote today</p>{{ end }}
+
+      - size: small
+        widgets:
+          - type: custom-api
+            title: At home
+            cache: 1m
+            url: http://localhost:5008/home
+            template: |
+              {{ if .JSON.Exists "climate" }}
+              <ul class="list list-gap-4">
+                <li class="flex justify-between"><span>Inside</span><span class="color-highlight">{{ .JSON.Int "climate.temp" }}° · {{ .JSON.String "climate.action" }}</span></li>
+                <li class="flex justify-between"><span>Outside</span><span class="color-highlight">{{ .JSON.Int "outdoor.temp" }}° · AQI {{ .JSON.Int "air.outdoor_aqi" }}</span></li>
+                <li class="flex justify-between"><span>Garage</span><span class="{{ if .JSON.Bool "garage.open" }}color-negative{{ else }}color-positive{{ end }}">{{ if .JSON.Bool "garage.open" }}OPEN{{ else }}closed{{ end }}</span></li>
+                <li class="flex justify-between"><span>Lights on</span><span class="color-highlight">{{ .JSON.Int "lights.on_count" }}</span></li>
+                {{ range .JSON.Array "presence" }}<li class="flex justify-between"><span>{{ .String "name" }}</span><span class="{{ if .Bool "home" }}color-positive{{ else }}color-subdue{{ end }}">{{ if .Bool "home" }}home{{ else }}away{{ end }}</span></li>{{ end }}
+                {{ $m := .JSON.Array "meals" }}{{ if gt (len $m) 0 }}{{ with index $m 0 }}<li class="flex justify-between gap-10"><span>{{ .String "day" }}</span><span class="color-highlight" style="text-align:right">{{ .String "name" }}</span></li>{{ end }}{{ end }}
+              </ul>
+              <p class="size-h6" style="margin-top:8px"><a class="color-primary" href="/home">Home page →</a></p>
+              {{ else }}<p class="color-negative">Home data unavailable</p>{{ end }}
+
+          - type: bookmarks
+            groups:
+              - title: Work
+                links:
+                  - title: Pull Requests
+                    url: https://bitbucket.org/${BITBUCKET_WORKSPACE}/workspace/overview/
+                    icon: si:bitbucket
+                  - title: SCRUM Board
+                    url: ${WORK_BOARD_URL}
+                    icon: si:jira
+                  - title: Google Calendar
+                    url: https://calendar.google.com/calendar/u/0/r?pli=1
+                    icon: si:googlecalendar
+              - title: Personal
+                links:
+                  - title: Todoist
+                    url: https://app.todoist.com/app/today
+                    icon: si:todoist
+                  - title: Budget
+                    url: https://budget.${DOMAIN}
+                    icon: di:actual-budget
+                  - title: Training
+                    url: https://training.${DOMAIN}
+                    icon: si:strava
+                  - title: Health
+                    url: https://health.${DOMAIN}
+                    icon: si:grafana
+                  - title: Mealie
+                    url: https://mealie.${DOMAIN}
+                    icon: di:mealie
+
+  - name: Home
+    columns:
+      - size: full
+        widgets:
+          - type: custom-api
+            title: At home
+            cache: 1m
+            url: http://localhost:5008/home
+            template: |
+              {{ if .JSON.Exists "extra_error" }}<p class="size-h6 color-negative" style="margin-bottom:8px">Some home data is unavailable: {{ .JSON.String "extra_error" }}</p>{{ end }}
+              {{ if .JSON.Exists "climate" }}
+              {{ $tile := "padding:12px 14px;border-radius:8px;background:var(--color-widget-background-highlight);border-left:4px solid" }}
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
+                <div style="{{ $tile }} {{ if .JSON.Bool "climate.running" }}var(--color-primary){{ else }}var(--color-positive){{ end }}">
+                  <div class="size-h6 color-subdue" style="text-transform:uppercase;letter-spacing:.05em">Inside</div>
+                  <div class="size-h2 color-highlight" style="margin:2px 0">{{ .JSON.Int "climate.temp" }}°</div>
+                  <div class="size-h6 color-subdue">{{ .JSON.String "climate.mode" }} {{ .JSON.String "climate.target" }} · {{ .JSON.String "climate.action" }} · {{ .JSON.Int "climate.humidity" }}% RH</div>
+                </div>
+                <div style="{{ $tile }} {{ if le (.JSON.Int "air.outdoor_aqi") 100 }}var(--color-positive){{ else }}var(--color-negative){{ end }}">
+                  <div class="size-h6 color-subdue" style="text-transform:uppercase;letter-spacing:.05em">Outside</div>
+                  <div class="size-h2 color-highlight" style="margin:2px 0">{{ .JSON.Int "outdoor.temp" }}°</div>
+                  <div class="size-h6 color-subdue">feels {{ .JSON.Int "outdoor.feels" }}° · AQI {{ .JSON.Int "air.outdoor_aqi" }} {{ .JSON.String "air.outdoor_label" }}</div>
+                </div>
+                <div style="{{ $tile }} var(--color-positive)">
+                  <div class="size-h6 color-subdue" style="text-transform:uppercase;letter-spacing:.05em">Power now</div>
+                  <div class="size-h2 color-highlight" style="margin:2px 0">{{ .JSON.Int "energy.now_w" }} W</div>
+                  <div class="size-h6 color-subdue">{{ .JSON.String "energy.today_kwh" }} kWh today · {{ .JSON.Int "energy.month_kwh" }} this month</div>
+                </div>
+                <div style="{{ $tile }} {{ if .JSON.Bool "internet.online" }}var(--color-positive){{ else }}var(--color-negative){{ end }}">
+                  <div class="size-h6 color-subdue" style="text-transform:uppercase;letter-spacing:.05em">Internet</div>
+                  <div class="size-h2 color-highlight" style="margin:2px 0">{{ if .JSON.Bool "internet.online" }}Online{{ else }}DOWN{{ end }}</div>
+                  <div class="size-h6 color-subdue">{{ .JSON.Int "internet.down" }} ↓ / {{ .JSON.Int "internet.up" }} ↑ Mbps</div>
+                </div>
+                {{ $openwin := 0 }}{{ range .JSON.Array "doors" }}{{ if .Bool "open" }}{{ $openwin = add $openwin 1 }}{{ end }}{{ end }}
+                <div style="{{ $tile }} {{ if or (.JSON.Bool "garage.open") (gt $openwin 0) }}var(--color-negative){{ else }}var(--color-positive){{ end }}">
+                  <div class="size-h6 color-subdue" style="text-transform:uppercase;letter-spacing:.05em">Garage</div>
+                  <div class="size-h2 {{ if .JSON.Bool "garage.open" }}color-negative{{ else }}color-highlight{{ end }}" style="margin:2px 0">{{ if .JSON.Bool "garage.open" }}OPEN{{ else }}Closed{{ end }}</div>
+                  <div class="size-h6 color-subdue">{{ if gt $openwin 0 }}{{ $openwin }} window(s) open{{ else }}windows closed{{ end }}</div>
+                </div>
+                {{ if .JSON.Exists "sun" }}
+                <div style="{{ $tile }} {{ if .JSON.Bool "sun.up" }}var(--color-primary){{ else }}var(--color-text-subdue){{ end }}">
+                  <div class="size-h6 color-subdue" style="text-transform:uppercase;letter-spacing:.05em">{{ if .JSON.Bool "sun.up" }}Sunset{{ else }}Sunrise{{ end }}</div>
+                  <div class="size-h2 color-highlight" style="margin:2px 0">{{ if .JSON.Bool "sun.up" }}{{ .JSON.String "sun.set" }}{{ else }}{{ .JSON.String "sun.rise" }}{{ end }}</div>
+                  <div class="size-h6 color-subdue">{{ if .JSON.Bool "sun.up" }}{{ .JSON.String "sun.left" }} of daylight left · dusk {{ .JSON.String "sun.dusk" }}{{ else }}sunset was {{ .JSON.String "sun.set" }}{{ end }}</div>
+                </div>
+                {{ end }}
+                <div style="{{ $tile }} var(--color-positive)">
+                  <div class="size-h6 color-subdue" style="text-transform:uppercase;letter-spacing:.05em">Who's home</div>
+                  <div style="margin-top:6px">
+                  {{ range .JSON.Array "presence" }}
+                    <div class="flex justify-between"><span class="{{ if .Bool "home" }}color-highlight{{ else }}color-subdue{{ end }}">{{ .String "name" }}</span><span class="size-h6 {{ if .Bool "home" }}color-positive{{ else }}color-subdue{{ end }}">{{ if .Bool "home" }}● home{{ else }}○ away{{ end }}</span></div>
+                  {{ end }}
+                  </div>
+                </div>
+              </div>
+              <p class="size-h6 color-subdue" style="margin-top:8px">Updated {{ .JSON.String "updated" }} · <a class="color-primary" href="https://homeassistant.${DOMAIN}" target="_blank" rel="noreferrer">Open Home Assistant</a></p>
+              {{ else }}<p class="color-negative">Home Assistant data unavailable</p>{{ end }}
+
+          - type: custom-api
+            title: AC / Heat
+            cache: 1m
+            url: http://localhost:5008/home
+            template: |
+              {{ if .JSON.Exists "hvac.mode" }}
+              {{ $box := "padding:10px 12px;border-radius:8px;background:var(--color-widget-background-highlight)" }}
+              {{ if .JSON.Bool "hvac.window_pause" }}<p class="color-negative" style="margin-bottom:10px">Paused: a window is open</p>{{ end }}
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">
+                <div style="{{ $box }}">
+                  <div class="size-h6 color-subdue">Now</div>
+                  <div class="size-h2 color-highlight">{{ .JSON.String "hvac.temp" }}°</div>
+                  <div class="size-h6 {{ if .JSON.Bool "hvac.running" }}color-primary{{ else }}color-subdue{{ end }}">{{ .JSON.String "hvac.action" }} · {{ .JSON.Int "hvac.humidity" }}% RH</div>
+                </div>
+                <div style="{{ $box }}">
+                  <div class="size-h6 color-subdue">Mode</div>
+                  <div class="size-h2 color-highlight">{{ .JSON.String "hvac.mode" }}</div>
+                  <div class="size-h6 color-subdue">fan {{ .JSON.String "hvac.fan" }} · {{ .JSON.String "hvac.comfort" }}</div>
+                </div>
+                <div style="{{ $box }}">
+                  <div class="size-h6 color-subdue">Heat to</div>
+                  <div class="size-h2" style="color:hsl(18 80% 60%)">{{ if .JSON.Exists "hvac.heat_to" }}{{ .JSON.Int "hvac.heat_to" }}°{{ else }}—{{ end }}</div>
+                  <div class="size-h6 color-subdue">ran {{ .JSON.String "hvac.heat_today" }} today</div>
+                </div>
+                <div style="{{ $box }}">
+                  <div class="size-h6 color-subdue">Cool to</div>
+                  <div class="size-h2" style="color:hsl(200 75% 60%)">{{ if .JSON.Exists "hvac.cool_to" }}{{ .JSON.Int "hvac.cool_to" }}°{{ else }}—{{ end }}</div>
+                  <div class="size-h6 color-subdue">ran {{ .JSON.String "hvac.cool_today" }} today</div>
+                </div>
+                <div style="{{ $box }}">
+                  <div class="size-h6 color-subdue">AC/Heat power</div>
+                  <div class="size-h2 color-highlight">{{ .JSON.Int "hvac.power_w" }} W</div>
+                  <div class="size-h6 color-subdue">{{ .JSON.String "hvac.today_kwh" }} kWh today · {{ .JSON.Int "hvac.month_kwh" }} this month</div>
+                </div>
+              </div>
+              <p class="size-h6" style="margin-top:8px"><a class="color-primary" href="https://homeassistant.${DOMAIN}/config/devices/dashboard?search=ecobee" target="_blank" rel="noreferrer">Change settings in Home Assistant</a></p>
+              {{ else }}<p class="color-negative">Thermostat unavailable</p>{{ end }}
+
+          - type: custom-api
+            title: Rooms & air
+            cache: 1m
+            url: http://localhost:5008/home
+            template: |
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px">
+              {{ range .JSON.Array "rooms" }}
+                <div style="padding:10px 12px;border-radius:8px;background:var(--color-widget-background-highlight)">
+                  <div class="flex justify-between items-center">
+                    <span class="size-h6 color-subdue">{{ .String "name" }}</span>
+                    {{ if .Bool "occupied" }}<span title="someone's in here" style="width:8px;height:8px;border-radius:50%;background:var(--color-primary)"></span>{{ end }}
+                  </div>
+                  <div class="size-h2 color-highlight">{{ .String "temp" }}°</div>
+                </div>
+              {{ end }}
+              </div>
+              <ul class="list list-gap-4">
+                <li class="flex justify-between"><span>Air purifier {{ if .JSON.Bool "air.purifier_on" }}<span class="color-positive size-h6">on</span>{{ else }}<span class="color-subdue size-h6">off</span>{{ end }}</span><span class="color-highlight">PM2.5 {{ .JSON.Int "air.purifier_pm25" }} µg/m³ · filter {{ .JSON.Int "air.filter_life" }}%</span></li>
+                <li class="flex justify-between"><span>Indoor AQI</span><span class="color-highlight">{{ .JSON.Int "air.indoor_aqi" }}</span></li>
+                <li class="flex justify-between"><span>Outdoor</span><span class="color-highlight">AQI {{ .JSON.Int "air.outdoor_aqi" }} · UV {{ .JSON.Int "air.uv" }} · wind {{ .JSON.Int "air.wind" }} mph · dew point {{ .JSON.Int "outdoor.dewpoint" }}°</span></li>
+              </ul>
+
+          - type: custom-api
+            title: What's using power
+            cache: 1m
+            url: http://localhost:5008/home
+            template: |
+              <ul class="list list-gap-4">
+              {{ range .JSON.Array "energy.circuits" }}
+                <li class="flex justify-between"><span>{{ .String "name" }}</span><span class="color-highlight">{{ .Int "w" }} W</span></li>
+              {{ end }}
+              </ul>
+              <p class="size-h6 color-subdue" style="margin-top:8px">Whole home {{ .JSON.Int "energy.now_w" }} W now (1-min average, Emporia Vue)</p>
+
+      - size: small
+        widgets:
+          - type: custom-api
+            title: Lights
+            cache: 30s
+            url: http://localhost:5008/home
+            template: |
+              <div class="flex justify-between items-baseline" style="margin-bottom:8px">
+                <span class="size-h2 {{ if gt (.JSON.Int "lights.on_count") 0 }}color-primary{{ else }}color-highlight{{ end }}">{{ .JSON.Int "lights.on_count" }} on</span>
+                <span class="size-h6 color-subdue">of {{ .JSON.Int "lights.total" }}</span>
+              </div>
+              <ul class="list list-gap-2 collapsible-container" data-collapse-after="8">
+              {{ range .JSON.Array "lights.on" }}<li class="size-h6">{{ .String "name" }}</li>{{ end }}
+              </ul>
+
+          - type: custom-api
+            title: Next meal
+            title-url: https://mealie.${DOMAIN}/household/mealplan/planner/view
+            cache: 10m
+            url: http://localhost:5008/mealie
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              {{ range .JSON.Array "next" }}
+              <a class="gl-meal" href="{{ .String "url" }}" target="_blank" rel="noreferrer" style="display:block">
+                {{ if .String "img" }}<img src="{{ .String "img" }}" loading="lazy" alt="" onerror="this.remove()">{{ end }}
+                <span class="tag">{{ .String "day" }} · {{ .String "type" }}</span>
+                <div class="cap"><div class="size-h4 color-highlight">{{ .String "name" }}</div>{{ if .String "time" }}<div class="size-h6 color-subdue">{{ .String "time" }}</div>{{ end }}</div>
+              </a>
+              {{ else }}<p class="color-subdue">No meals planned this week · <a class="color-primary" href="{{ .JSON.String "planner" }}" target="_blank" rel="noreferrer">plan some</a></p>
+              {{ end }}
+              {{ if gt (len (.JSON.Array "later")) 0 }}
+              <ul class="list" style="margin-top:8px">
+              {{ range .JSON.Array "later" }}<li class="flex justify-between gap-10 size-h6"><span class="color-subdue">{{ .String "day" }}</span><a href="{{ .String "url" }}" target="_blank" rel="noreferrer" style="text-align:right">{{ .String "name" }}</a></li>{{ end }}
+              </ul>
+              {{ end }}
+              {{ else }}<p class="color-negative">Mealie unavailable</p>{{ end }}
+
+          - type: custom-api
+            title: Kitchen
+            cache: 5m
+            url: http://localhost:5008/home
+            template: |
+              {{ $m := .JSON.Array "meals" }}
+              {{ if or (not (.JSON.Exists "meals")) (.JSON.Bool "meals_error") }}
+                <p class="size-h6 color-negative">Dinner calendar unavailable</p>
+              {{ else if gt (len $m) 0 }}
+                <ul class="list list-gap-2">
+                {{ range $m }}<li class="flex justify-between gap-10"><span class="color-subdue size-h6">{{ .String "day" }}</span><span class="size-h6" style="text-align:right">{{ .String "name" }}</span></li>{{ end }}
+                </ul>
+              {{ else }}
+                <p class="size-h6 color-subdue">No dinners planned this week</p>
+              {{ end }}
+              <p class="size-h6" style="margin-top:8px">
+                <a class="color-primary" href="https://mealie.${DOMAIN}" target="_blank" rel="noreferrer">Meal plan</a> ·
+                <a class="color-primary" href="https://cart.${DOMAIN}" target="_blank" rel="noreferrer">Grocery list{{ if .JSON.Bool "grocery_known" }} ({{ .JSON.Int "grocery_count" }}){{ end }}</a>
+              </p>
+
+          - type: custom-api
+            title: Appliances
+            cache: 1m
+            url: http://localhost:5008/home
+            template: |
+              {{ $p := .JSON.Get "appliances.printer" }}
+              <ul class="list list-gap-4">
+                <li class="flex justify-between"><span>Washer</span><span class="{{ if eq (.JSON.String "appliances.washer") "Idle" }}color-subdue{{ else }}color-primary{{ end }}">{{ .JSON.String "appliances.washer" }}</span></li>
+                <li class="flex justify-between"><span>Dryer</span><span class="{{ if eq (.JSON.String "appliances.dryer") "Idle" }}color-subdue{{ else }}color-primary{{ end }}">{{ .JSON.String "appliances.dryer" }}</span></li>
+                <li>
+                  <div class="flex justify-between"><span>3D printer</span>
+                    <span class="{{ if $p.Bool "error" }}color-negative{{ else if $p.Bool "printing" }}color-primary{{ else }}color-subdue{{ end }}">{{ if $p.Bool "error" }}error{{ else if not ($p.Bool "online") }}offline{{ else if $p.Bool "printing" }}{{ $p.Int "progress" }}%{{ else }}{{ $p.String "status" }}{{ end }}</span></div>
+                  {{ if $p.Bool "printing" }}
+                    <div class="progress-bar" style="margin-top:4px"><div class="progress-value" style="--percent: {{ $p.Int "progress" }}"></div></div>
+                    <div class="size-h6 color-subdue" style="margin-top:3px">{{ $p.String "file" }} · {{ $p.String "remaining_h" }} left</div>
+                  {{ end }}
+                </li>
+              </ul>
+
+          - type: custom-api
+            title: Batteries
+            cache: 5m
+            url: http://localhost:5008/home
+            template: |
+              {{ $low := .JSON.Array "batteries.low" }}
+              {{ if not (.JSON.Exists "batteries.ok") }}
+                <p class="size-h6 color-negative">Battery data unavailable</p>
+              {{ else if eq (len $low) 0 }}
+                <p class="size-h6 color-positive">All {{ .JSON.Int "batteries.ok" }} sensors above 30%</p>
+              {{ else }}
+                <ul class="list list-gap-2">
+                {{ range $low }}<li class="flex justify-between size-h6"><span>{{ .String "name" }}</span><span class="color-negative">{{ .Int "level" }}%</span></li>{{ end }}
+                </ul>
+                <p class="size-h6 color-subdue" style="margin-top:6px">{{ .JSON.Int "batteries.ok" }} others fine</p>
+              {{ end }}
+
+  - name: Media
+    columns:
+      - size: small
+        widgets:
+          - type: custom-api
+            title: Requests
+            title-url: https://seer.${DOMAIN}/requests
+            cache: 2m
+            url: http://localhost:5008/seerr
+            subrequests:
+              users:
+                url: http://localhost:5008/seerr/users
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              {{ range .JSON.Array "pending" }}
+                <div class="gl-row" style="align-items:center">
+                  {{ if .String "poster" }}<img src="{{ .String "poster" }}" loading="lazy" alt="" style="width:34px;height:51px;object-fit:cover;border-radius:3px;flex:none">{{ end }}
+                  <div class="gl-grow">
+                    <a href="{{ .String "url" }}" target="_blank" rel="noreferrer" class="color-highlight">{{ .String "title" }}</a> <span class="color-subdue size-h6">{{ .String "year" }}</span>
+                    <div class="size-h6 color-subdue">{{ .String "kind" }}{{ if gt (.Int "seasons") 0 }} · {{ .Int "seasons" }} season(s){{ end }} · {{ .String "by" }}</div>
+                  </div>
+                  <form method="post" action="/_agent/seerr/{{ .Int "id" }}/approve" style="flex:none"><button class="gl-btn ok" title="Approve">✓</button></form>
+                  <form method="post" action="/_agent/seerr/{{ .Int "id" }}/decline" style="flex:none" onsubmit="return confirm('Decline this request?')"><button class="gl-btn no" title="Decline">✕</button></form>
+                </div>
+              {{ else }}<p class="size-h6 color-positive">No pending requests</p>
+              {{ end }}
+              <p class="size-h6 color-subdue" style="margin-top:8px">{{ .JSON.Int "processing" }} downloading/processing</p>
+              {{ $u := (.Subrequest "users").JSON.Array "users" }}{{ if gt (len $u) 0 }}
+              <div class="gl-label">Top requesters</div>
+              {{ range $u }}<div class="flex justify-between size-h6"><span>{{ .String "name" }}</span><span class="color-highlight">{{ .Int "n" }}</span></div>{{ end }}
+              {{ end }}
+              {{ else }}<p class="color-negative">Seerr unavailable</p>{{ end }}
+
+          - type: custom-api
+            title: Library
+            title-url: https://jellyfin.${DOMAIN}
+            cache: 10m
+            url: http://localhost:5008/media
+            template: |
+              {{ if .JSON.Exists "library.movies" }}
+              <div class="gl-stats" style="flex-wrap:wrap">
+                <div><span class="v">{{ .JSON.Int "library.movies" }}</span><span class="k">movies</span></div>
+                <div><span class="v">{{ .JSON.Int "library.shows" }}</span><span class="k">shows</span></div>
+                <div><span class="v">{{ .JSON.Int "library.episodes" | formatNumber }}</span><span class="k">episodes</span></div>
+              </div>
+              <ul class="list">
+                <li class="flex justify-between size-h6"><span>Free on NAS</span><span class="color-highlight">{{ .JSON.String "library.free_tb" }} TB</span></li>
+                <li class="flex justify-between size-h6"><span>Missing (monitored)</span>{{ if .JSON.Bool "library.missing_known" }}<span class="{{ if gt (add (.JSON.Int "library.missing_movies") (.JSON.Int "library.missing_eps")) 0 }}color-primary{{ else }}color-positive{{ end }}">{{ .JSON.Int "library.missing_movies" }} movies · {{ .JSON.Int "library.missing_eps" }} episodes</span>{{ else }}<span class="color-negative">unknown (Sonarr/Radarr unreachable)</span>{{ end }}</li>
+              </ul>
+              {{ else }}<p class="color-negative">Library stats unavailable</p>{{ end }}
+
+          - type: custom-api
+            title: Pipeline
+            cache: 2m
+            url: http://localhost:5008/homelab
+            template: |
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+                <span style="width:8px;height:8px;border-radius:50%;background:{{ if .JSON.Bool "media.seedbox_ok" }}var(--color-positive){{ else }}var(--color-negative){{ end }}"></span>
+                <span>Seedbox link {{ if .JSON.Bool "media.seedbox_ok" }}OK{{ else }}down{{ end }}</span>
+              </div>
+              {{ range .JSON.Array "media.issues" }}<p class="size-h6 color-negative">{{ .String "" }}</p>{{ end }}
+              <div class="size-h5 color-highlight" style="margin:8px 0 3px">Downloading</div>
+              {{ $q := .JSON.Array "media.queue" }}
+              {{ if eq (len $q) 0 }}<p class="size-h6 color-subdue">Nothing in the queue</p>{{ end }}
+              <ul class="list list-gap-4">
+              {{ range $q }}
+                <li>
+                  <div class="size-h6 flex justify-between gap-10"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ .String "title" }}</span><span class="color-subdue">{{ .Int "pct" }}%</span></div>
+                  <div class="progress-bar" style="margin-top:3px"><div class="progress-value" style="--percent: {{ .Int "pct" }}"></div></div>
+                </li>
+              {{ end }}
+              </ul>
+              <div class="size-h5 color-highlight" style="margin:10px 0 3px">Recently added</div>
+              <ul class="list list-gap-2">
+              {{ range .JSON.Array "media.recent" }}
+                <li class="size-h6 flex justify-between gap-10"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ .String "title" }}</span><span class="color-subdue">{{ .String "when" }}</span></li>
+              {{ end }}
+              </ul>
+
+      - size: full
+        widgets:
+          - type: custom-api
+            title: Jellyfin
+            title-url: https://jellyfin.${DOMAIN}
+            cache: 1m
+            url: http://localhost:5008/jellyfin
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              {{ if gt (len (.JSON.Array "playing")) 0 }}
+              <div class="gl-label">Now playing</div>
+              <ul class="list">
+              {{ range .JSON.Array "playing" }}
+                <li class="gl-row">
+                  <span class="gl-dot {{ if .Bool "paused" }}st-stopped{{ else }}st-running{{ end }}"></span>
+                  <a href="{{ .String "url" }}" target="_blank" rel="noreferrer" class="color-highlight gl-grow gl-ellipsis">{{ .String "title" }} <span class="color-subdue">{{ .String "sub" }}</span></a>
+                  <span class="gl-meta">{{ .String "user" }} · {{ .String "device" }} · {{ .Int "pct" }}%{{ if .Bool "transcode" }} · transcoding{{ end }}{{ if .Bool "paused" }} · paused{{ end }}</span>
+                </li>
+              {{ end }}
+              </ul>
+              {{ end }}
+              <div class="gl-label">Continue watching</div>
+              <div class="gl-posters">
+              {{ range .JSON.Array "continue" }}
+                <a class="gl-poster" href="{{ .String "url" }}" target="_blank" rel="noreferrer" title="{{ .String "title" }} — {{ .String "sub" }}">
+                  <img src="{{ .String "poster" }}" loading="lazy" alt="">
+                  {{ if gt (.Int "pct") 0 }}<div class="prog"><div style="width:{{ .Int "pct" }}%"></div></div>{{ end }}
+                  <div class="t">{{ .String "title" }}</div><div class="s">{{ .String "sub" }}</div>
+                </a>
+              {{ else }}<span class="color-subdue">Nothing in progress</span>
+              {{ end }}
+              </div>
+              <div class="gl-label">Recently added</div>
+              <div class="gl-posters">
+              {{ range .JSON.Array "latest" }}
+                <a class="gl-poster" href="{{ .String "url" }}" target="_blank" rel="noreferrer" title="{{ .String "title" }}">
+                  <img src="{{ .String "poster" }}" loading="lazy" alt="">
+                  <div class="t">{{ .String "title" }}</div><div class="s">{{ .String "sub" }}</div>
+                </a>
+              {{ end }}
+              </div>
+              {{ else }}<p class="color-negative">Jellyfin unavailable</p>{{ end }}
+
+          - type: custom-api
+            title: Coming up
+            cache: 10m
+            url: http://localhost:5008/media
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              <div class="gl-label">New episodes · next 30 days</div>
+              <div class="gl-posters">
+              {{ range .JSON.Array "tv" }}
+                <a class="gl-poster" href="{{ .String "url" }}" target="_blank" rel="noreferrer" title="{{ .String "title" }} — {{ .String "sub" }}">
+                  <img src="{{ .String "poster" }}" loading="lazy" alt="">
+                  <div class="t">{{ .String "title" }}</div>
+                  <div class="s">{{ if .Bool "have" }}<span class="color-positive">✓ </span>{{ end }}{{ .String "day" }} {{ .String "time" }}</div>
+                </a>
+              {{ else }}<span class="size-h6 color-subdue">No new episodes for monitored shows in the next 30 days</span>
+              {{ end }}
+              </div>
+              <div class="gl-label">Movie releases · next 60 days <span style="text-transform:none;letter-spacing:0">· <span class="gl-rel theaters" style="position:static">Theaters</span> <span class="gl-rel digital" style="position:static">Digital</span> <span class="gl-rel bluray" style="position:static">Blu-ray</span></span></div>
+              <div class="gl-posters">
+              {{ range .JSON.Array "movies" }}
+                <a class="gl-poster" href="{{ .String "url" }}" target="_blank" rel="noreferrer" data-popover-type="html" data-popover-position="above">
+                  <div data-popover-html><div class="size-h6"><b>{{ .String "title" }}</b> ({{ .Int "year" }})<br>{{ .String "all" }}{{ if .Bool "have" }}<br><span class="color-positive">Already in library</span>{{ end }}</div></div>
+                  <span class="gl-rel {{ .String "rel" }}">{{ .String "release" }}</span>
+                  <img src="{{ .String "poster" }}" loading="lazy" alt="">
+                  <div class="t">{{ .String "title" }}</div>
+                  <div class="s">{{ .String "release" }} · {{ .String "day" }}</div>
+                </a>
+              {{ else }}<span class="size-h6 color-subdue">No monitored movie releases coming up</span>
+              {{ end }}
+              </div>
+              {{ else }}<p class="color-negative">Sonarr/Radarr unavailable</p>{{ end }}
+
+          - type: custom-api
+            title: Trending
+            title-url: https://seer.${DOMAIN}/discover/trending
+            cache: 30m
+            url: http://localhost:5008/seerr/trending
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              <div class="gl-posters">
+              {{ range .JSON.Array "items" }}
+                <a class="gl-poster" href="{{ .String "url" }}" target="_blank" rel="noreferrer" data-popover-type="html" data-popover-position="above">
+                  <div data-popover-html><div class="size-h6" style="max-width:280px"><b>{{ .String "title" }}</b> ({{ .String "year" }}) · {{ .String "kind" }}{{ if gt (.Int "score") 0 }} · TMDB {{ .Int "score" }}%{{ end }}<br>{{ .String "overview" }}</div></div>
+                  <img src="{{ .String "poster" }}" loading="lazy" alt="">
+                  <div class="t">{{ .String "title" }}</div>
+                  <div class="s">{{ if eq (.String "status") "available" }}<span class="color-positive">in library</span>{{ else if .String "status" }}<span class="color-primary">{{ .String "status" }}</span>{{ else }}{{ .String "kind" }} · {{ .String "year" }}{{ end }}</div>
+                </a>
+              {{ end }}
+              </div>
+              {{ else }}<p class="color-negative">Seerr unavailable</p>{{ end }}
+
+      - size: small
+        widgets:
+          - type: custom-api
+            title: Recently watched
+            cache: 5m
+            url: http://localhost:5008/media
+            template: |
+              <ul class="list collapsible-container" data-collapse-after="6">
+              {{ range .JSON.Array "watched" }}
+                <li class="gl-row">
+                  <a href="{{ .String "url" }}" target="_blank" rel="noreferrer" class="gl-grow gl-ellipsis color-highlight">{{ .String "what" }}</a>
+                  <span class="gl-meta">{{ .String "user" }} · {{ .String "ago" }}</span>
+                </li>
+              {{ else }}<li class="color-subdue">Nothing watched lately</li>
+              {{ end }}
+              </ul>
+
+          - type: bookmarks
+            title: Media apps
+            groups:
+              - links:
+                  - title: Jellyfin
+                    url: https://jellyfin.${DOMAIN}
+                    icon: si:jellyfin
+                  - title: Seerr
+                    url: https://seer.${DOMAIN}
+                    icon: di:jellyseerr
+                  - title: Immich
+                    url: https://immich.${DOMAIN}
+                    icon: di:immich
+                  - title: Family archive
+                    url: https://family.${DOMAIN}
+                    icon: si:youtube
+                  - title: Radio
+                    url: https://radio.${DOMAIN}
+                    icon: di:icecast
+
+  - name: Homelab
+    columns:
+      - size: full
+        widgets:
+          - type: custom-api
+            title: Homelab health
+            cache: 1m
+            url: http://localhost:5008/homelab
+            template: |
+              {{ if .JSON.Exists "tiles" }}
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
+                {{ range .JSON.Array "tiles" }}
+                {{ $n := .String "name" }}
+                <div style="padding:12px 14px;border-radius:8px;background:var(--color-widget-background-highlight);border-left:4px solid {{ if eq $n "Updates" }}{{ if eq (.String "value") "0" }}var(--color-positive){{ else }}var(--color-primary){{ end }}{{ else if .Bool "ok" }}var(--color-positive){{ else }}var(--color-negative){{ end }}">
+                  <div class="size-h6 color-subdue" style="text-transform:uppercase;letter-spacing:.05em">{{ $n }}</div>
+                  <div class="size-h2 color-highlight" style="margin:2px 0">{{ .String "value" }}</div>
+                  <div class="size-h6 color-subdue">{{ .String "sub" }}</div>
+                </div>
+                {{ end }}
+              </div>
+              <p class="size-h6 color-subdue" style="margin-top:8px">Updated {{ .JSON.String "updated" }}</p>
+              {{ else }}<p class="color-negative">glance-agent not answering</p>{{ end }}
+
+          - type: custom-api
+            title: Services
+            cache: 1m
+            url: http://localhost:5008/homelab
+            template: |
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px 22px">
+              {{ range .JSON.Array "services.categories" }}
+                <div>
+                  <div class="size-h5 color-highlight" style="margin-bottom:6px;display:flex;justify-content:space-between">
+                    <span>{{ .String "name" }}</span>
+                    {{ if gt (.Int "down") 0 }}<span class="color-negative size-h6">{{ .Int "down" }} down</span>{{ end }}
+                  </div>
+                  <ul class="list list-gap-4">
+                  {{ range .Array "items" }}
+                    <li style="display:flex;align-items:baseline;gap:8px">
+                      <span title="{{ if .Bool "up" }}up{{ else }}not responding{{ end }}" style="flex:none;width:8px;height:8px;border-radius:50%;transform:translateY(-1px);background:{{ if .Bool "up" }}var(--color-positive){{ else }}var(--color-negative){{ end }}"></span>
+                      {{ if .String "url" }}
+                        <a class="color-primary-if-not-visited" href="{{ .String "url" }}" target="_blank" rel="noreferrer" style="flex:none">{{ .String "name" }}</a>
+                      {{ else }}
+                        <span style="flex:none">{{ .String "name" }}</span>
+                      {{ end }}
+                      <span class="size-h6 color-subdue" style="margin-left:auto;font-family:monospace;white-space:nowrap">{{ if not (.String "url") }}LAN · {{ end }}{{ .String "lan" }}</span>
+                    </li>
+                  {{ end }}
+                  </ul>
+                </div>
+              {{ end }}
+              </div>
+
+          - type: custom-api
+            title: Containers
+            cache: 1m
+            url: http://localhost:5008/homelab
+            template: |
+              {{ if .JSON.Bool "containers.ok" }}
+              <p class="size-h6 color-subdue" style="margin-bottom:8px">{{ .JSON.Int "containers.running" }} of {{ .JSON.Int "containers.total" }} running</p>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">
+              {{ range .JSON.Array "containers.items" }}
+                {{ $run := eq (.String "status") "running" }}
+                <div style="padding:7px 9px;border-radius:6px;background:var(--color-widget-background-highlight);border-top:3px solid {{ if $run }}{{ if ge (.Int "mem") 85 }}var(--color-primary){{ else }}var(--color-positive){{ end }}{{ else }}var(--color-negative){{ end }}" data-popover-type="html" data-popover-position="above">
+                  <div data-popover-html><div class="size-h6"><b>CT {{ .Int "id" }} · {{ .String "name" }}</b><br>{{ .String "status" }}{{ if $run }}<br>CPU {{ .Int "cpu" }}% · RAM {{ .String "mem_gb" }} GB ({{ .Int "mem" }}%)<br>Disk {{ .Int "disk" }}% used{{ end }}</div></div>
+                  <div style="display:flex;justify-content:space-between;gap:6px">
+                    <span class="size-h5 color-highlight" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ .String "name" }}</span>
+                    <span class="size-h6 color-subdue">{{ .Int "id" }}</span>
+                  </div>
+                  <div class="size-h6 color-subdue">{{ if $run }}CPU {{ .Int "cpu" }}% · RAM {{ .Int "mem" }}%{{ else }}{{ .String "status" }}{{ end }}</div>
+                </div>
+              {{ end }}
+              </div>
+              {{ else }}<p class="color-negative">Proxmox API unreachable</p>{{ end }}
+
+      - size: small
+        widgets:
+          - type: custom-api
+            title: NAS storage
+            cache: 10m
+            url: http://localhost:5008/homelab
+            template: |
+              {{ if .JSON.Bool "nas.ok" }}
+              <div style="display:flex;justify-content:space-between;align-items:baseline">
+                <span class="size-h3 color-highlight">{{ .JSON.Int "nas.pct" }}% used</span>
+                <span class="size-h6 color-subdue">{{ .JSON.Float "nas.used_tb" }} / {{ .JSON.Float "nas.total_tb" }} TB</span>
+              </div>
+              <div style="display:flex;height:12px;border-radius:4px;overflow:hidden;margin:8px 0 12px;background:var(--color-widget-background-highlight)">
+                {{ range $i, $g := .JSON.Array "nas.groups" }}
+                <div title="{{ $g.String "name" }}" style="width:{{ $g.Float "pct" }}%;background:{{ if eq $i 0 }}var(--color-primary){{ else if eq $i 1 }}hsl(32 70% 55%){{ else if eq $i 2 }}hsl(265 35% 62%){{ else }}hsl(205 18% 55%){{ end }}"></div>
+                {{ end }}
+              </div>
+              {{ range $i, $g := .JSON.Array "nas.groups" }}
+              <details style="margin-bottom:6px">
+                <summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px">
+                  <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;background:{{ if eq $i 0 }}var(--color-primary){{ else if eq $i 1 }}hsl(32 70% 55%){{ else if eq $i 2 }}hsl(265 35% 62%){{ else }}hsl(205 18% 55%){{ end }}"></span>{{ $g.String "name" }}</span>
+                  <span class="color-highlight">{{ $g.String "tb" }} TB</span>
+                </summary>
+                <ul class="list list-gap-2" style="margin:4px 0 0 15px">
+                {{ range $g.Array "items" }}
+                  <li class="size-h6 flex justify-between"><span class="color-subdue">{{ .String "name" }}</span><span>{{ printf "%.0f" (.Float "gb") }} GB</span></li>
+                {{ end }}
+                </ul>
+              </details>
+              {{ end }}
+              <p class="size-h6 color-subdue" style="margin-top:6px">Folder sizes measured {{ .JSON.String "nas.generated_h" }} (nightly){{ if .JSON.Bool "nas.stale" }} · <span class="color-negative">stale</span>{{ end }}</p>
+              {{ else }}<p class="color-subdue">No folder sizes yet</p>{{ end }}
+
+          - type: custom-api
+            title: Pending updates
+            cache: 5m
+            url: http://localhost:5008/homelab
+            template: |
+              {{ if not (.JSON.Bool "updates.known") }}
+                <p class="color-negative">Update checker has not reported</p>
+              {{ else if eq (.JSON.Int "updates.count") 0 }}
+                <p class="color-positive">Everything is current</p>
+              {{ else }}
+                {{ range .JSON.Array "updates.groups" }}
+                <div class="size-h5 color-highlight" style="margin:6px 0 3px">{{ .String "name" }}</div>
+                <ul class="list list-gap-2">
+                  {{ range .Array "items" }}<li class="size-h6">{{ .String "" }}</li>{{ end }}
+                </ul>
+                {{ end }}
+              {{ end }}
+              <p class="size-h6 color-subdue" style="margin-top:8px">Self-hosted check ran {{ .JSON.String "updates.checked" }}</p>
+
+          - type: bookmarks
+            title: Tools
+            groups:
+              - title: Utils
+                links:
+                  - title: Dig Tool
+                    url: https://digwebinterface.com/
+                  - title: iCal Validation
+                    url: https://icalendar.org/validator.html
+                  - title: JSON Editor
+                    url: https://jsoneditoronline.org/
+
+  - name: Discovery
+    columns:
+      - size: small
+        widgets:
+          - type: custom-api
+            title: xkcd
+            title-url: https://xkcd.com
+            cache: 1h
+            url: https://xkcd.com/info.0.json
+            template: |
+              <div class="gl-comic" data-popover-type="html" data-popover-position="above">
+                <div data-popover-html><div class="size-h6" style="max-width:300px">{{ .JSON.String "alt" }}</div></div>
+                <div class="size-h5 color-highlight" style="margin-bottom:6px">#{{ .JSON.Int "num" }} · {{ .JSON.String "safe_title" }}</div>
+                <a href="https://xkcd.com/{{ .JSON.Int "num" }}/" target="_blank" rel="noreferrer"><img src="{{ .JSON.String "img" }}" alt="{{ .JSON.String "safe_title" }}" loading="lazy" style="background:#fff"></a>
+              </div>
+
+          - type: custom-api
+            title: Calvin and Hobbes
+            cache: 1h
+            template: |
+              {{ $y := sub (now).Year 37 }}{{ $md := now | formatTime "0102" }}{{ if eq $md "0229" }}{{ $md = "0228" }}{{ end }}
+              {{ $url := concat "https://positron11.github.io/watterson/Comic/" (printf "%d" $y) $md ".gif" }}
+              <div class="gl-comic">
+                <div class="size-h6 color-subdue" style="margin-bottom:6px">{{ now | formatTime "January 2" }}, {{ $y }}</div>
+                <a href="{{ $url }}" target="_blank" rel="noreferrer"><img src="{{ $url }}" alt="Calvin and Hobbes" loading="lazy"></a>
+              </div>
+
+          - type: custom-api
+            title: LeetCode daily
+            title-url: https://leetcode.com/problemset/
+            cache: 6h
+            url: https://leetcode.com/graphql
+            method: POST
+            headers:
+              Accept: application/json
+            body-type: json
+            body:
+              query: "query questionOfToday { activeDailyCodingChallengeQuestion { link question { questionFrontendId title difficulty isPaidOnly acRate topicTags { name } } } }"
+              operationName: questionOfToday
+            template: |
+              {{ $q := "data.activeDailyCodingChallengeQuestion" }}
+              {{ if .JSON.Exists (concat $q ".link") }}
+              {{ $d := .JSON.String (concat $q ".question.difficulty") }}
+              <a class="size-h4 color-highlight" href="https://leetcode.com{{ .JSON.String (concat $q ".link") }}" target="_blank" rel="noreferrer">{{ .JSON.String (concat $q ".question.questionFrontendId") }}. {{ .JSON.String (concat $q ".question.title") }}</a>
+              <div class="size-h6" style="margin-top:4px"><span class="{{ if eq $d "Easy" }}color-positive{{ else if eq $d "Hard" }}color-negative{{ else }}color-primary{{ end }}">{{ $d }}</span> · {{ printf "%.0f" (.JSON.Float (concat $q ".question.acRate")) }}% acceptance{{ if .JSON.Bool (concat $q ".question.isPaidOnly") }} · <span class="color-negative">Premium</span>{{ end }}</div>
+              <div class="size-h6 color-subdue" style="margin-top:4px">{{ range $i, $t := .JSON.Array (concat $q ".question.topicTags") }}{{ if $i }} · {{ end }}{{ $t.String "name" }}{{ end }}</div>
+              {{ else }}<p class="color-negative">LeetCode unavailable</p>{{ end }}
+
+          - type: custom-api
+            title: Steam specials
+            title-url: https://store.steampowered.com/specials
+            cache: 12h
+            url: https://store.steampowered.com/api/featuredcategories?cc=us
+            template: |
+              <ul class="list list-gap-10 collapsible-container" data-collapse-after="5">
+              {{ range .JSON.Array "specials.items" }}
+                {{ $pre := "https://store.steampowered.com/sub/" }}{{ if findMatch "/steam/apps/" (.String "header_image") }}{{ $pre = "https://store.steampowered.com/app/" }}{{ end }}
+                {{ $off := .Int "discount_percent" }}
+                <li>
+                  <a class="color-highlight block text-truncate" href="{{ $pre }}{{ .Int "id" }}/" target="_blank" rel="noreferrer">{{ .String "name" }}</a>
+                  <ul class="list-horizontal-text size-h6">
+                    <li>{{ .Int "final_price" | toFloat | mul 0.01 | printf "$%.2f" }}</li>
+                    <li class="color-subdue" style="text-decoration:line-through">{{ .Int "original_price" | toFloat | mul 0.01 | printf "$%.2f" }}</li>
+                    <li{{ if ge $off 50 }} class="color-positive"{{ end }}>{{ $off }}% off</li>
+                  </ul>
+                </li>
+              {{ end }}
+              </ul>
+
+      - size: full
+        widgets:
+          - type: hacker-news
+            limit: 15
+            collapse-after: 5
+          - type: custom-api
+            title: On This Day
+            title-url: https://en.wikipedia.org/wiki/Wikipedia:Selected_anniversaries
+            cache: 1h
+            url: http://localhost:5008/onthisday
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              <ul class="list collapsible-container gl-otd" data-collapse-after="6">
+              {{ range .JSON.Array "selected" }}
+                <li class="gl-row"><span class="yr">{{ .Int "year" }}</span><span class="gl-grow">{{ if .String "url" }}<a href="{{ .String "url" }}" target="_blank" rel="noreferrer" class="color-highlight">{{ .String "text" }}</a>{{ else }}{{ .String "text" }}{{ end }}</span></li>
+              {{ end }}
+              </ul>
+              <div class="gl-label">Born today</div>
+              <ul class="list gl-otd">
+              {{ range .JSON.Array "births" }}
+                <li class="gl-row"><span class="yr">{{ .Int "year" }}</span><a href="{{ .String "url" }}" target="_blank" rel="noreferrer" class="gl-grow">{{ .String "text" }}</a></li>
+              {{ end }}
+              </ul>
+              {{ else }}<p class="color-negative">Wikipedia unavailable</p>{{ end }}
+
+      - size: small
+        widgets:
+          - type: markets
+            title: Markets
+            markets:
+              - symbol: VTSAX
+                name: VTSAX
+              - symbol: SPY
+                name: S&P 500
+              - symbol: QQQ
+                name: Nasdaq
+
+          - type: custom-api
+            title: Karakeep
+            title-url: https://karakeep.${DOMAIN}
+            cache: 15m
+            url: http://localhost:5008/karakeep
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              <div class="gl-stats">
+                <div><span class="v">{{ .JSON.Int "bookmarks" }}</span><span class="k">bookmarks</span></div>
+                <div><span class="v">{{ .JSON.Int "tags" }}</span><span class="k">tags</span></div>
+                {{ if gt (.JSON.Int "favorites") 0 }}<div><span class="v">{{ .JSON.Int "favorites" }}</span><span class="k">favorites</span></div>{{ end }}
+              </div>
+              <ul class="list collapsible-container" data-collapse-after="5">
+              {{ range .JSON.Array "recent" }}
+                <li class="gl-row" data-popover-type="html" data-popover-position="above">
+                  <div data-popover-html><div class="size-h6" style="max-width:280px"><b>{{ .String "title" }}</b><br>{{ .String "host" }} · saved {{ .String "when" }}{{ if .String "tags" }}<br>{{ .String "tags" }}{{ end }}</div></div>
+                  <a href="{{ .String "url" }}" target="_blank" rel="noreferrer" class="gl-grow gl-ellipsis color-highlight">{{ .String "title" }}</a>
+                  <a href="{{ .String "preview" }}" target="_blank" rel="noreferrer" class="gl-meta" title="Open in Karakeep">{{ .String "host" }}</a>
+                </li>
+              {{ end }}
+              </ul>
+              {{ else }}<p class="color-negative">Karakeep unavailable</p>{{ end }}
+
+          - type: custom-api
+            title: Overhead
+            title-url: https://globe.adsb.lol/?lat=${HOME_LAT}&lon=${HOME_LON}&zoom=9
+            cache: 1m
+            url: http://localhost:5008/aircraft
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              <p class="size-h6 color-subdue" style="margin-bottom:6px">{{ .JSON.Int "count" }} aircraft within {{ .JSON.Int "radius" }} nm of ${HOME_CITY}{{ if gt (.JSON.Int "low") 0 }} · {{ .JSON.Int "low" }} below 10k ft{{ end }}</p>
+              <ul class="list">
+              {{ range .JSON.Array "items" }}
+                <li class="gl-row">
+                  <a href="{{ .String "url" }}" target="_blank" rel="noreferrer" class="color-highlight" style="width:72px;flex:none">{{ .String "call" }}</a>
+                  <span class="gl-grow size-h6 color-subdue">{{ .String "type" }}</span>
+                  <span class="gl-meta">{{ .String "fl" }}{{ if .Bool "climb" }} ↑{{ else if .Bool "desc" }} ↓{{ end }} · {{ .Int "kt" }} kt · {{ .Float "dist" }} nm {{ .String "dir" }}</span>
+                </li>
+              {{ else }}<li class="color-subdue">Nothing overhead right now</li>
+              {{ end }}
+              </ul>
+              {{ else }}<p class="color-negative">ADS-B feed unavailable</p>{{ end }}
+
+          - type: bookmarks
+            title: AI Tools
+            groups:
+              - links:
+                  - title: Claude
+                    url: https://claude.ai/new
+                  - title: T3 Chat
+                    url: https://t3.chat/chat
+                  - title: ChatGPT
+                    url: https://chatgpt.com
+
+  - name: Money
+    columns:
+      - size: small
+        widgets:
+          - type: custom-api
+            title: This Month
+            cache: 30m
+            url: ${MONEY_API}/spending
+            template: |
+              {{ if eq .Response.StatusCode 200 }}
+                <div class="flex justify-between items-end" style="margin-bottom:12px">
+                  <div>
+                    <div class="size-h6 color-subdue">{{ .JSON.String "month" }} · spent</div>
+                    <div class="color-highlight" style="font-size:2.3rem;font-weight:700;line-height:1.05">${{ .JSON.String "spent" }}</div>
+                  </div>
+                  <div style="text-align:right">
+                    <div class="size-h2 {{ if eq (.JSON.String "vs_dir") "up" }}color-negative{{ else }}color-positive{{ end }}">{{ if eq (.JSON.String "vs_dir") "up" }}▲{{ else }}▼{{ end }}{{ .JSON.Int "vs_pct" }}%</div>
+                    <div class="size-h6 color-subdue">vs same day last mo</div>
+                  </div>
+                </div>
+                <ul class="list list-gap-2">
+                  <li class="flex justify-between"><span>Income</span><span class="color-positive">${{ .JSON.String "income" }}</span></li>
+                  <li class="flex justify-between"><span>Saved</span><span class="color-highlight">${{ .JSON.String "saved" }}</span></li>
+                  <li class="flex justify-between"><span>Net (income − spend)</span><span class="{{ if .JSON.Bool "net_neg" }}color-negative{{ else }}color-positive{{ end }}">{{ if .JSON.Bool "net_neg" }}−{{ end }}${{ .JSON.String "net" }}</span></li>
+                </ul>
+                <p class="size-h6 color-subdue" style="margin-top:10px">Projected month-end ~${{ .JSON.String "projected" }} · last mo full ${{ .JSON.String "last_month_full" }}</p>
+                <p class="size-h6 color-subdue">as of {{ .JSON.String "updated" }}</p>
+              {{ else }}
+                <p class="color-negative">Budget data unavailable ({{ .Response.Status }})</p>
+              {{ end }}
+
+          - type: custom-api
+            title: Accounts
+            cache: 30m
+            url: ${MONEY_API}/spending
+            template: |
+              {{ if eq .Response.StatusCode 200 }}
+                <div class="flex justify-between items-center" style="margin-bottom:10px">
+                  <div><div class="size-h3 color-positive">${{ .JSON.String "cash" }}</div><div class="size-h6 color-subdue">cash on hand</div></div>
+                  <div style="text-align:right"><div class="size-h3 color-negative">${{ .JSON.String "cards" }}</div><div class="size-h6 color-subdue">card balances</div></div>
+                </div>
+                <ul class="list list-gap-2 collapsible-container" data-collapse-after="6">
+                {{ range .JSON.Array "accounts" }}
+                  <li class="flex justify-between"><span class="text-truncate">{{ .String "name" }}</span><span class="{{ if .Bool "neg" }}color-negative{{ else }}color-highlight{{ end }}">{{ if .Bool "neg" }}−{{ end }}${{ .String "bal" }}</span></li>
+                {{ end }}
+                </ul>
+              {{ end }}
+
+          - type: custom-api
+            title: Mortgage rates
+            title-url: https://mortgage.${DOMAIN}
+            cache: 15m
+            url: http://localhost:5008/money
+            template: |
+              {{ if .JSON.Exists "rates.rate30" }}
+              <div class="gl-stats">
+                <div><span class="v">{{ .JSON.Float "rates.rate30" }}%</span><span class="k">30-yr fixed</span></div>
+                <div><span class="v">{{ .JSON.Float "rates.rate15" }}%</span><span class="k">15-yr fixed</span></div>
+              </div>
+              <p class="size-h6 color-subdue">Freddie Mac PMMS · week of {{ .JSON.String "rates.as_of" }}</p>
+              {{ else }}<p class="color-subdue">Rates unavailable</p>{{ end }}
+
+          - type: bookmarks
+            title: Budget
+            groups:
+              - links:
+                  - title: Open Actual Budget
+                    url: https://budget.${DOMAIN}
+                    icon: di:actual-budget
+      - size: full
+        widgets:
+          - type: custom-api
+            title: Net Worth
+            cache: 30m
+            url: ${MONEY_API}/networth
+            template: |
+              {{ if eq .Response.StatusCode 200 }}
+                <div class="flex justify-between" style="align-items:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+                  <div>
+                    <div class="color-highlight" style="font-size:2.4rem;font-weight:600;line-height:1">${{ .JSON.String "total" }}</div>
+                    <div class="size-h6" style="margin-top:4px">
+                      {{ if .JSON.Exists "trend.d30" }}<span class="{{ if .JSON.Bool "trend.d30.up" }}color-positive{{ else }}color-negative{{ end }}">{{ if .JSON.Bool "trend.d30.up" }}&#9650;{{ else }}&#9660;{{ end }} ${{ .JSON.String "trend.d30.amt" }}</span> <span class="color-subdue">30 days</span> &middot; {{ end }}<span class="{{ if .JSON.Bool "trend.since_start.up" }}color-positive{{ else }}color-negative{{ end }}">{{ if .JSON.Bool "trend.since_start.up" }}&#9650;{{ else }}&#9660;{{ end }} ${{ .JSON.String "trend.since_start.amt" }}</span> <span class="color-subdue">since {{ .JSON.String "trend.start" }}</span>
+                    </div>
+                  </div>
+                  <div class="size-h6" style="text-align:right">
+                    <div><span class="color-subdue">Assets</span> <span class="color-positive">${{ .JSON.String "assets" }}</span></div>
+                    <div><span class="color-subdue">Debts</span> <span class="color-negative">${{ .JSON.String "debts" }}</span></div>
+                  </div>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:18px;margin-bottom:14px">
+                  <div style="display:flex;gap:14px;align-items:center;flex:1;min-width:230px">
+                    <div title="What it's made of" style="flex:none;width:96px;height:96px;border-radius:50%;background:{{ .JSON.String "composition.gradient" | safeCSS }};-webkit-mask:radial-gradient(circle,transparent 56%,#000 57%);mask:radial-gradient(circle,transparent 56%,#000 57%)"></div>
+                    <div style="flex:1;min-width:0">
+                      <div class="size-h6 color-subdue uppercase" style="margin-bottom:4px">What it's made of</div>
+                      {{ range .JSON.Array "composition.legend" }}
+                      <div class="flex justify-between size-h6" style="gap:8px;margin-bottom:2px" title="{{ .String "name" }}: ${{ .String "amt" }} ({{ .Int "pct" }}%)">
+                        <span style="white-space:nowrap"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;background:{{ .String "color" | safeCSS }}"></span>{{ .String "name" }}</span>
+                        <span style="white-space:nowrap"><span class="color-highlight">${{ .String "amt" }}</span> <span class="color-subdue">{{ .Int "pct" }}%</span></span>
+                      </div>
+                      {{ end }}
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:14px;align-items:center;flex:1;min-width:230px">
+                    <div title="Whose name it's in" style="flex:none;width:96px;height:96px;border-radius:50%;background:{{ .JSON.String "owners.gradient" | safeCSS }};-webkit-mask:radial-gradient(circle,transparent 56%,#000 57%);mask:radial-gradient(circle,transparent 56%,#000 57%)"></div>
+                    <div style="flex:1;min-width:0">
+                      <div class="size-h6 color-subdue uppercase" style="margin-bottom:4px">Whose name it's in</div>
+                      {{ range .JSON.Array "owners.legend" }}
+                      <div class="flex justify-between size-h6" style="gap:8px;margin-bottom:2px" title="{{ .String "name" }}: ${{ .String "amt" }} ({{ .Int "pct" }}%)">
+                        <span style="white-space:nowrap"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;background:{{ .String "color" | safeCSS }}"></span>{{ .String "name" }}</span>
+                        <span style="white-space:nowrap"><span class="color-highlight">${{ .String "amt" }}</span> <span class="color-subdue">{{ .Int "pct" }}%</span></span>
+                      </div>
+                      {{ end }}
+                    </div>
+                  </div>
+                </div>
+                <div style="position:relative">
+                  <svg viewBox="0 0 300 60" preserveAspectRatio="none" style="width:100%;height:60px;display:block;overflow:visible">
+                    <polyline points="{{ .JSON.String "trend.line" }}" fill="none" stroke="var(--color-primary)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+                  </svg>
+                </div>
+                <div class="flex justify-between size-h6 color-subdue" style="margin-top:4px"><span>{{ .JSON.String "trend.start" }}</span><span>month-ends &middot; range ${{ .JSON.String "trend.lo" }}&ndash;${{ .JSON.String "trend.hi" }}</span><span>today</span></div>
+                <p class="size-h6 color-subdue" style="margin-top:8px">Home ${{ .JSON.String "home" }} is an estimate &middot; mortgage ${{ .JSON.String "mortgage" }} ({{ .JSON.Int "ltv" }}% LTV) &middot; cards ${{ .JSON.String "cards" }} netted into cash.</p>
+              {{ else }}<p class="color-negative">Net worth unavailable</p>{{ end }}
+
+          - type: custom-api
+            title: Spending by Category
+            cache: 30m
+            url: ${MONEY_API}/spending
+            template: |
+              {{ if eq .Response.StatusCode 200 }}
+                <div style="display:flex;flex-direction:column;gap:11px">
+                {{ range .JSON.Array "categories" }}
+                  <div>
+                    <div class="flex justify-between size-h6" style="margin-bottom:3px"><span>{{ .String "name" }}</span><span><span class="color-highlight">${{ .String "amt" }}</span><span class="color-subdue">{{ if .Bool "has_budget" }} / ${{ .String "budget" }} &middot; {{ .Int "used" }}%{{ else }} &middot; no budget{{ end }}</span></span></div>
+                    <div class="progress-bar"><div class="progress-value" style="--percent: {{ .Int "pct" }}{{ if .Bool "over" }};background:var(--color-negative){{ end }}"></div></div>
+                  </div>
+                {{ end }}
+                </div>
+              {{ else }}
+                <p class="color-negative">Budget data unavailable</p>
+              {{ end }}
+
+          - type: custom-api
+            title: Spending Pace
+            cache: 30m
+            url: ${MONEY_API}/spending
+            template: |
+              {{ if eq .Response.StatusCode 200 }}
+                <div class="flex justify-between size-h6" style="margin-bottom:6px">
+                  <span><span style="color:var(--color-primary)">&#9644;</span> {{ .JSON.String "pace.this_name" }} <span class="color-highlight">${{ .JSON.String "spent" }}</span></span>
+                  <span class="color-subdue">&#9476; {{ .JSON.String "pace.last_name" }} same day ${{ .JSON.String "pace.last_ptd" }} &middot; full ${{ .JSON.String "last_month_full" }}</span>
+                </div>
+                <div style="position:relative">
+                  <svg viewBox="0 0 300 100" preserveAspectRatio="none" style="width:100%;height:110px;display:block;overflow:visible">
+                    <line x1="0" y1="0" x2="300" y2="0" stroke="var(--color-separator)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+                    <line x1="0" y1="50" x2="300" y2="50" stroke="var(--color-separator)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+                    <line x1="0" y1="100" x2="300" y2="100" stroke="var(--color-separator)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+                    <line x1="{{ .JSON.String "pace.x_today" }}" y1="0" x2="{{ .JSON.String "pace.x_today" }}" y2="100" stroke="var(--color-text-subdue)" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>
+                    <polyline points="{{ .JSON.String "pace.last" }}" fill="none" stroke="var(--color-text-subdue)" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>
+                    <polyline points="{{ .JSON.String "pace.this" }}" fill="none" stroke="var(--color-primary)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+                  </svg>
+                  <span class="size-h6 color-subdue" style="position:absolute;top:-2px;left:4px">${{ .JSON.String "pace.ymax" }}</span>
+                </div>
+                <div class="flex justify-between size-h6 color-subdue" style="margin-top:4px"><span>day 1</span><span>dotted = today</span><span>day {{ .JSON.Int "days_in_month" }}</span></div>
+                <p class="size-h6 color-subdue" style="margin-top:6px">Cumulative spend this month vs last month. Steps are big bills (mortgage, etc.).</p>
+              {{ end }}
+      - size: small
+        widgets:
+          - type: custom-api
+            title: By Group
+            cache: 30m
+            url: ${MONEY_API}/spending
+            template: |
+              {{ if eq .Response.StatusCode 200 }}
+                <div style="display:flex;flex-direction:column;gap:9px">
+                {{ range .JSON.Array "groups" }}
+                  <div>
+                    <div class="flex justify-between size-h6" style="margin-bottom:3px"><span>{{ .String "name" }}</span><span><span class="color-highlight">${{ .String "amt" }}</span><span class="color-subdue">{{ if .Bool "has_budget" }} / ${{ .String "budget" }} &middot; {{ .Int "used" }}%{{ else }} &middot; no budget{{ end }}</span></span></div>
+                    <div class="progress-bar"><div class="progress-value" style="--percent: {{ .Int "pct" }}{{ if .Bool "over" }};background:var(--color-negative){{ end }}"></div></div>
+                  </div>
+                {{ end }}
+                </div>
+              {{ end }}
+
+          - type: custom-api
+            title: Economic calendar
+            cache: 15m
+            url: http://localhost:5008/money
+            template: |
+              {{ if .JSON.Bool "releases_ok" }}
+              <ul class="list">
+              {{ range .JSON.Array "releases" }}
+                <li class="gl-row"><span class="gl-grow {{ if le (.Int "days") 1 }}color-highlight{{ end }}">{{ .String "name" }}</span><span class="gl-meta">{{ if eq (.Int "days") 0 }}<span class="color-primary">today</span>{{ else if eq (.Int "days") 1 }}tomorrow{{ else }}{{ .String "day" }}{{ end }} {{ .String "time" }}</span></li>
+              {{ else }}<li class="color-subdue">No high-impact US releases scheduled</li>
+              {{ end }}
+              </ul>
+              <p class="size-h6 color-subdue" style="margin-top:6px">High-impact US releases, Mountain time</p>
+              {{ else }}<p class="color-negative">Calendar unavailable</p>{{ end }}

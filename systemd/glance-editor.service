@@ -1,0 +1,12 @@
+[Unit]
+Description=Glance layout editor (GUI over glance.yml, served at <dashboard>/_edit/)
+After=network.target
+
+[Service]
+# Runs as root: it rewrites /opt/glance/glance.yml and reads the glance process environment to validate.
+EnvironmentFile=/etc/glance/editor.env
+ExecStart=/usr/bin/python3 /opt/glance/editor/server.py
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

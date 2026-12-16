@@ -1,0 +1,19 @@
+[Unit]
+Description=Glance dashboard (work)
+After=network-online.target glance-agent.service
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/glance
+EnvironmentFile=/etc/glance/glance.env
+ExecStart=/opt/glance/glance --config /opt/glance/work.yml
+Restart=always
+RestartSec=5
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

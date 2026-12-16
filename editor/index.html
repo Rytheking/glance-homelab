@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glance Editor</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:hsl(240 21% 12%); --panel:hsl(240 21% 16%); --card:hsl(240 20% 20%); --line:hsl(240 16% 28%);
+  --text:hsl(240 20% 88%); --dim:hsl(240 12% 62%); --pri:hsl(217 92% 83%); --pos:hsl(115 54% 70%); --neg:hsl(347 70% 68%);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--pri)}
+button.pri{background:var(--pri);color:hsl(240 21% 12%);border-color:var(--pri);font-weight:600}
+button.pri:disabled{opacity:.4;cursor:default}
+button.danger:hover{border-color:var(--neg);color:var(--neg)}
+button.ghost{background:none;border-color:transparent;padding:2px 6px;color:var(--dim)}
+button.ghost:hover{color:var(--text);border-color:var(--line)}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri)}
+textarea{width:100%;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:2;white-space:pre;resize:vertical}
+
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:15px;margin:0;font-weight:600}
+header .sp{flex:1}
+#status{color:var(--dim);font-size:13px}
+#status.dirty{color:var(--pri)}
+a{color:var(--pri);text-decoration:none}
+
+#tabs{display:flex;gap:6px;flex-wrap:wrap;padding:12px 16px 0;align-items:center}
+.tab{padding:6px 14px;border-radius:6px 6px 0 0;border:1px solid var(--line);border-bottom:none;background:var(--panel);cursor:pointer;color:var(--dim);user-select:none}
+.tab.on{background:var(--card);color:var(--text);border-color:var(--pri)}
+.tab.set{font-style:italic}
+
+#pagebar{margin:0 16px;padding:12px;background:var(--card);border:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#pagebar label{color:var(--dim);font-size:12px}
+#pageopts{margin:0 16px;padding:0 12px 12px;background:var(--card);border:1px solid var(--line);border-top:none}
+#pageopts .hint,.hint{color:var(--dim);font-size:12px;margin:6px 0}
+
+.cols{display:flex;gap:14px;padding:16px;align-items:flex-start}
+.col{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-width:0}
+.col.small{flex:0 0 320px}
+.col.small .badge{display:none}
+.card-head button.ghost{padding:2px 4px}
+.col.full{flex:1 1 0}
+.col-head{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+.col-grip{cursor:grab;color:var(--dim);padding:0 4px;touch-action:none}
+.col-head select{padding:3px 6px;font-size:12px}
+.col-head .sp{flex:1}
+.wlist{padding:10px;min-height:44px;display:flex;flex-direction:column;gap:8px}
+.wlist.nested{padding:8px;margin:0 8px 8px;border:1px dashed var(--line);border-radius:6px;min-height:40px}
+.addw{margin:0 10px 10px;width:calc(100% - 20px);border-style:dashed;color:var(--dim);background:none}
+.card .addw{margin:0 8px 8px;width:calc(100% - 16px);font-size:12px;padding:4px}
+.addcol{align-self:stretch;border-style:dashed;color:var(--dim);background:none;min-width:44px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px}
+.card-head{display:flex;gap:8px;align-items:center;padding:8px 8px 8px 10px;cursor:grab}
+.card-head .grip{color:var(--dim)}
+.card-head .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{font-size:11px;padding:1px 7px;border-radius:99px;background:hsl(217 40% 30%);color:var(--pri);white-space:nowrap}
+.card.sortable-ghost,.col.sortable-ghost{opacity:.35}
+.card.sortable-chosen{border-color:var(--pri)}
+
+#settings{padding:16px;max-width:900px}
+
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:5vh 12px;overflow:auto}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(820px,100%);padding:16px}
+.modal h2{margin:0 0 10px;font-size:16px}
+.modal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.err{color:var(--neg);white-space:pre-wrap;margin-top:8px;font-size:13px}
+.ok{color:var(--pos)}
+.catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;max-height:60vh;overflow:auto}
+.catalog button{text-align:left;padding:10px}
+.catalog b{display:block}
+.catalog span{color:var(--dim);font-size:12px}
+pre.diff{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;max-height:50vh;overflow:auto;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;margin:8px 0 0}
+pre.diff .a{color:var(--pos)} pre.diff .d{color:var(--neg)} pre.diff .h{color:var(--dim)}
+.hist{max-height:55vh;overflow:auto}
+.hist div{display:flex;justify-content:space-between;align-items:center;padding:6px 4px;border-bottom:1px solid var(--line)}
+
+@media (max-width:800px){
+  .cols{flex-direction:column}
+  .col.small,.col.full{flex:none;width:100%}
+  .addcol{min-height:40px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Glance Editor</h1>
+  <a href="/" title="Back to the dashboard">← Dashboard</a>
+  <span class="sp"></span>
+  <span id="status">Loading…</span>
+  <button id="btn-hist">History</button>
+  <button id="btn-discard">Discard</button>
+  <button id="btn-save" class="pri" disabled>Review &amp; save</button>
+</header>
+<div id="tabs"></div>
+<div id="main"></div>
+
+<script src="static/Sortable.min.js"></script>
+<script>
+const CATALOG = [
+  ["custom-api","Custom API","Render any JSON API with a template","type: custom-api\ntitle: My API\ncache: 5m\nurl: https://api.example.com/data\ntemplate: |\n  <p class=\"size-h3 color-highlight\">{{ .JSON.String \"value\" }}</p>"],
+  ["monitor","Monitor","Up/down status for sites","type: monitor\ntitle: Services\ncache: 1m\nsites:\n  - title: Jellyfin\n    url: https://jellyfin.example.com\n    icon: si:jellyfin"],
+  ["bookmarks","Bookmarks","Groups of links","type: bookmarks\ngroups:\n  - title: Links\n    links:\n      - title: Example\n        url: https://example.com"],
+  ["rss","RSS","Feed reader","type: rss\ntitle: News\nstyle: vertical-list\nlimit: 15\ncollapse-after: 5\ncache: 3h\nfeeds:\n  - url: https://selfh.st/rss/\n    title: selfh.st"],
+  ["group","Group (tabs)","Several widgets as tabs","type: group\nwidgets:\n  - type: hacker-news\n  - type: lobsters"],
+  ["split-column","Split column","Widgets side by side","type: split-column\nmax-columns: 2\nwidgets:\n  - type: hacker-news\n    collapse-after: 5\n  - type: lobsters\n    collapse-after: 5"],
+  ["weather","Weather","Forecast for a location","type: weather\nlocation: Boulder, Colorado, United States\nunits: imperial\nhour-format: 12h"],
+  ["clock","Clock","Time and extra timezones","type: clock\nhour-format: 12h\ntimezones:\n  - timezone: America/Denver\n    label: Boulder"],
+  ["calendar","Calendar","Month view","type: calendar\nfirst-day-of-week: monday"],
+  ["to-do","To-do","Simple local checklist","type: to-do\ntitle: To-do"],
+  ["markets","Markets","Stocks / crypto prices","type: markets\nmarkets:\n  - symbol: SPY\n    name: S&P 500\n  - symbol: BTC-USD\n    name: Bitcoin"],
+  ["releases","Releases","Latest releases of repos","type: releases\ncache: 1d\nrepositories:\n  - glanceapp/glance\n  - immich-app/immich"],
+  ["repository","Repository","PRs, issues, commits of a repo","type: repository\nrepository: glanceapp/glance\npull-requests-limit: 5\nissues-limit: 3\ncommits-limit: 3"],
+  ["hacker-news","Hacker News","Front page posts","type: hacker-news\nlimit: 15\ncollapse-after: 5"],
+  ["lobsters","Lobsters","Posts from lobste.rs","type: lobsters\nsort-by: hot\nlimit: 15\ncollapse-after: 5"],
+  ["reddit","Reddit","Posts from a subreddit","type: reddit\nsubreddit: selfhosted\nshow-thumbnails: true\ncollapse-after: 5"],
+  ["videos","Videos","Latest YouTube uploads","type: videos\nchannels:\n  - UCXuqSBlHAE6Xw-yeJA0Tunw"],
+  ["twitch-channels","Twitch channels","Live status of channels","type: twitch-channels\nchannels:\n  - theprimeagen"],
+  ["twitch-top-games","Twitch top games","Most watched games","type: twitch-top-games\nlimit: 10\ncollapse-after: 5"],
+  ["search","Search","Search box with bangs","type: search\nsearch-engine: duckduckgo\nbangs:\n  - title: YouTube\n    shortcut: \"!yt\"\n    url: https://www.youtube.com/results?search_query={QUERY}"],
+  ["server-stats","Server stats","CPU / RAM / disk of this host","type: server-stats\nservers:\n  - type: local\n    name: glance"],
+  ["dns-stats","DNS stats","Pi-hole / AdGuard stats","type: dns-stats\nservice: pihole-v6\nurl: http://pi.hole\npassword: ${PIHOLE_PASSWORD}"],
+  ["docker-containers","Docker containers","Container status (needs docker.sock)","type: docker-containers\nhide-by-default: false"],
+  ["change-detection","Change detection","changedetection.io watches","type: change-detection\ninstance-url: https://changedetection.example.com\ntoken: ${CHANGE_DETECTION_TOKEN}"],
+  ["extension","Extension","Widget served by an external URL","type: extension\nurl: http://localhost:8081\nallow-potentially-dangerous-html: false"],
+  ["iframe","iframe","Embed a page","type: iframe\nsource: https://example.com\nheight: 400"],
+  ["html","HTML","Raw HTML block","type: html\nsource: |\n  <p>Hello</p>"],
+];
+
+let S = null, cur = 0, dirty = false, savedJSON = '';
+const lists = new Map();
+let lid = 0;
+const $ = s => document.querySelector(s);
+
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k);
+  return e;
+}
+
+async function api(path, body) {
+  let r;
+  try {
+    r = await fetch('api/' + path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
+  } catch (e) {
+    throw new Error('Request failed. Your login session may have expired; reload the page.');
+  }
+  const j = await r.json().catch(() => ({error: 'HTTP ' + r.status}));
+  if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+  return j;
+}
+
+function setState(st) {
+  S = st;
+  savedJSON = JSON.stringify(model());
+  dirty = false;
+  if (cur !== 'settings' && cur >= S.pages.length) cur = 0;
+  render();
+}
+const model = () => ({settings_yaml: S.settings_yaml, pages: S.pages});
+function touch() {
+  dirty = JSON.stringify(model()) !== savedJSON;
+  const st = $('#status');
+  st.textContent = dirty ? 'Unsaved changes' : 'Saved · live on the dashboard';
+  st.className = dirty ? 'dirty' : '';
+  $('#btn-save').disabled = !dirty;
+  $('#btn-discard').style.display = dirty ? '' : 'none';
+}
+
+// ---------- modal ----------
+function modal(title, body, buttons) {
+  const bg = h('div', {class: 'modal-bg'});
+  const close = () => bg.remove();
+  const row = h('div', {class: 'row'}, (buttons || []).map(b =>
+    h('button', {class: b.cls || '', onclick: () => b.fn ? b.fn(close) : close()}, b.label)));
+  bg.append(h('div', {class: 'modal'}, h('h2', {}, title), body, row));
+  bg.addEventListener('mousedown', e => { if (e.target === bg) close(); });
+  document.body.append(bg);
+  return close;
+}
+function yamlArea(value, rows) {
+  const ta = h('textarea', {rows: rows || 18, spellcheck: 'false'});
+  ta.value = value;
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const s = ta.selectionStart;
+      ta.setRangeText('  ', s, ta.selectionEnd, 'end');
+    }
+  });
+  return ta;
+}
+
+// ---------- widgets ----------
+function editWidget(w, onDone, title) {
+  const ta = yamlArea(w.yaml, Math.min(26, Math.max(8, w.yaml.split('\n').length + 2)));
+  const err = h('div', {class: 'err'});
+  const note = w.children && w.children.length
+    ? h('div', {class: 'hint'}, `The ${w.children.length} nested widget(s) are edited on the canvas, not here.`) : null;
+  modal(title || `Edit ${w.title || w.type}`, h('div', {},
+    h('div', {class: 'hint'}, 'Widget YAML. ', h('a', {href: 'https://github.com/glanceapp/glance/blob/main/docs/configuration.md#' + (w.type || ''), target: '_blank', rel: 'noopener'}, 'Options reference ↗')),
+    ta, note, err), [
+    {label: 'Cancel'},
+    {label: 'Apply', cls: 'pri', fn: async close => {
+      try {
+        const n = await api('normalize', {yaml: ta.value});
+        if (n.children && !n.children.length && w.children) n.children = w.children;
+        if (!n.children && w.children && w.children.length) throw new Error(`Type "${n.type}" can't hold nested widgets. Move the ${w.children.length} nested widget(s) out first.`);
+        close(); onDone(n);
+      } catch (e) { err.textContent = e.message; }
+    }},
+  ]);
+  ta.focus();
+}
+
+function addWidget(list) {
+  const grid = h('div', {class: 'catalog'});
+  const close = modal('Add widget', grid, [{label: 'Cancel'}]);
+  for (const [type, name, desc, tpl] of CATALOG) {
+    grid.append(h('button', {onclick: () => {
+      close();
+      editWidget({type, title: '', yaml: tpl + '\n', children: null}, n => { list.push(n); touch(); render(); }, 'New ' + name);
+    }}, h('b', {}, name), h('span', {}, desc)));
+  }
+}
+
+function moveWidget(list, i) {
+  const sel = h('select', {});
+  S.pages.forEach((p, pi) => p.columns.forEach((c, ci) =>
+    sel.append(h('option', {value: pi + ':' + ci}, `${p.name} › column ${ci + 1} (${c.size})`))));
+  modal('Move to…', sel, [{label: 'Cancel'}, {label: 'Move', cls: 'pri', fn: close => {
+    const [pi, ci] = sel.value.split(':').map(Number);
+    const [w] = list.splice(i, 1);
+    S.pages[pi].columns[ci].widgets.push(w);
+    close(); touch(); render();
+  }}]);
+}
+
+function widgetList(list, nested) {
+  const id = String(++lid);
+  lists.set(id, list);
+  const el = h('div', {class: 'wlist' + (nested ? ' nested' : ''), 'data-lid': id, 'data-nested': nested ? '1' : null});
+  list.forEach((w, i) => {
+    const card = h('div', {class: 'card', 'data-container': w.children ? '1' : null},
+      h('div', {class: 'card-head'},
+        h('span', {class: 'grip'}, '⠿'),
+        h('span', {class: 't'}, w.title || CATALOG.find(c => c[0] === w.type)?.[1] || w.type),
+        h('span', {class: 'badge'}, w.type),
+        h('button', {class: 'ghost', title: 'Edit', onclick: () => editWidget(w, n => { list[i] = n; touch(); render(); })}, '✎'),
+        h('button', {class: 'ghost', title: 'Duplicate', onclick: () => { list.splice(i + 1, 0, JSON.parse(JSON.stringify(w))); touch(); render(); }}, '⧉'),
+        nested ? null : h('button', {class: 'ghost', title: 'Move to another page', onclick: () => moveWidget(list, i)}, '⇄'),
+        h('button', {class: 'ghost danger', title: 'Delete', onclick: () => {
+          if (confirm(`Delete "${w.title || w.type}"${w.children && w.children.length ? ' and its ' + w.children.length + ' nested widgets' : ''}?`)) { list.splice(i, 1); touch(); render(); }
+        }}, '✕')));
+    if (w.children) {
+      card.append(widgetList(w.children, true));
+      card.append(h('button', {class: 'addw', onclick: () => addWidget(w.children)}, '+ nested widget'));
+    }
+    el.append(card);
+  });
+  new Sortable(el, {
+    group: {name: 'w', put: (to, from, drag) => !(to.el.dataset.nested && drag.dataset.container)},
+    draggable: '.card', handle: '.card-head', filter: 'button', preventOnFilter: false,
+    animation: 150, forceFallback: true, fallbackOnBody: true, swapThreshold: 0.65, emptyInsertThreshold: 24,
+    delay: 120, delayOnTouchOnly: true,
+    onEnd(e) {
+      const from = lists.get(e.from.dataset.lid), to = lists.get(e.to.dataset.lid);
+      if (from === to && e.oldDraggableIndex === e.newDraggableIndex) return;
+      const [w] = from.splice(e.oldDraggableIndex, 1);
+      to.splice(e.newDraggableIndex, 0, w);
+      touch(); render();
+    },
+  });
+  return el;
+}
+
+// ---------- pages ----------
+function renderTabs() {
+  const tabs = $('#tabs');
+  tabs.replaceChildren();
+  const wrap = h('div', {style: 'display:flex;gap:6px;flex-wrap:wrap'});
+  S.pages.forEach((p, i) => wrap.append(h('div', {class: 'tab' + (cur === i ? ' on' : ''), onclick: () => { cur = i; render(); }}, p.name || '(unnamed)')));
+  new Sortable(wrap, {animation: 150, forceFallback: true, delay: 120, delayOnTouchOnly: true, onEnd(e) {
+    if (e.oldIndex === e.newIndex) return;
+    const sel = S.pages[cur];
+    const [p] = S.pages.splice(e.oldIndex, 1);
+    S.pages.splice(e.newIndex, 0, p);
+    if (sel) cur = S.pages.indexOf(sel);
+    touch(); render();
+  }});
+  tabs.append(wrap,
+    h('button', {class: 'ghost', title: 'Add page', onclick: () => {
+      const name = prompt('New page name');
+      if (!name) return;
+      S.pages.push({name, options_yaml: '', columns: [{size: 'small', widgets: []}, {size: 'full', widgets: []}, {size: 'small', widgets: []}]});
+      cur = S.pages.length - 1; touch(); render();
+    }}, '+ page'),
+    h('div', {class: 'tab set' + (cur === 'settings' ? ' on' : ''), style: 'margin-left:auto', onclick: () => { cur = 'settings'; render(); }}, 'Theme & settings'));
+}
+
+function renderPage(p) {
+  const main = $('#main');
+  const name = h('input', {value: p.name, size: 16});
+  name.addEventListener('input', () => { p.name = name.value; touch(); });
+  name.addEventListener('change', renderTabs);
+  const opts = yamlArea(p.options_yaml, Math.max(3, p.options_yaml.split('\n').length + 1));
+  opts.addEventListener('input', () => { p.options_yaml = opts.value; touch(); });
+  const optBox = h('div', {id: 'pageopts', style: p.options_yaml.trim() ? '' : 'display:none'},
+    h('div', {class: 'hint'}, 'Extra page options as YAML, e.g. slug, width: slim | wide, show-mobile-header: true, hide-desktop-navigation: true, center-vertically: true'), opts);
+  main.append(
+    h('div', {id: 'pagebar'},
+      h('label', {}, 'Page name'), name,
+      h('button', {onclick: () => { optBox.style.display = optBox.style.display ? '' : 'none'; }}, 'Page options'),
+      h('span', {style: 'flex:1'}),
+      h('span', {class: 'hint'}, 'Drag tabs to reorder pages. First tab is the start page.'),
+      h('button', {class: 'danger', onclick: () => {
+        if (S.pages.length < 2) return alert('Glance needs at least one page.');
+        const n = p.columns.reduce((a, c) => a + c.widgets.length, 0);
+        if (confirm(`Delete page "${p.name}"${n ? ' and its ' + n + ' widgets' : ''}?`)) { S.pages.splice(cur, 1); cur = 0; touch(); render(); }
+      }}, 'Delete page')),
+    optBox);
+
+  const cols = h('div', {class: 'cols'});
+  p.columns.forEach((c, ci) => {
+    const size = h('select', {}, h('option', {value: 'small'}, 'small'), h('option', {value: 'full'}, 'full'));
+    size.value = c.size;
+    size.addEventListener('change', () => { c.size = size.value; touch(); render(); });
+    cols.append(h('div', {class: 'col ' + c.size},
+      h('div', {class: 'col-head'},
+        h('span', {class: 'col-grip', title: 'Drag to reorder columns'}, '⠿'), size,
+        h('span', {class: 'sp'}),
+        h('button', {class: 'ghost danger', title: 'Delete column', onclick: () => {
+          if (c.widgets.length && !confirm(`Delete this column and its ${c.widgets.length} widgets?`)) return;
+          p.columns.splice(ci, 1); touch(); render();
+        }}, '✕')),
+      widgetList(c.widgets, false),
+      h('button', {class: 'addw', onclick: () => addWidget(c.widgets)}, '+ Add widget')));
+  });
+  if (p.columns.length < 3) cols.append(h('button', {class: 'addcol', title: 'Add column', onclick: () => {
+    p.columns.push({size: p.columns.some(c => c.size === 'full') ? 'small' : 'full', widgets: []}); touch(); render();
+  }}, '+'));
+  new Sortable(cols, {draggable: '.col', handle: '.col-grip', animation: 150, forceFallback: true, onEnd(e) {
+    if (e.oldDraggableIndex === e.newDraggableIndex) return;
+    const [c] = p.columns.splice(e.oldDraggableIndex, 1);
+    p.columns.splice(e.newDraggableIndex, 0, c);
+    touch(); render();
+  }});
+  main.append(cols);
+}
+
+function renderSettings() {
+  const ta = yamlArea(S.settings_yaml, Math.max(12, S.settings_yaml.split('\n').length + 3));
+  ta.addEventListener('input', () => { S.settings_yaml = ta.value; touch(); });
+  $('#main').append(h('div', {id: 'settings'},
+    h('div', {class: 'hint'}, 'Everything in glance.yml outside of pages: theme, branding, server, etc. ',
+      h('a', {href: 'https://github.com/glanceapp/glance/blob/main/docs/configuration.md', target: '_blank', rel: 'noopener'}, 'Reference ↗')),
+    ta));
+}
+
+function render() {
+  const y = window.scrollY;
+  lists.clear();
+  renderTabs();
+  $('#main').replaceChildren();
+  if (cur === 'settings') renderSettings(); else renderPage(S.pages[cur]);
+  touch();
+  window.scrollTo(0, y);
+}
+
+// ---------- save / history ----------
+function diffView(text) {
+  const pre = h('pre', {class: 'diff'});
+  for (const l of text.split('\n')) {
+    const cls = l.startsWith('@@') || l.startsWith('---') || l.startsWith('+++') ? 'h' : l[0] === '+' ? 'a' : l[0] === '-' ? 'd' : '';
+    pre.append(h('span', {class: cls}, l + '\n'));
+  }
+  return pre;
+}
+
+async function reviewSave() {
+  let r;
+  try { r = await api('save', {base_hash: S.hash, dry_run: true, model: model()}); }
+  catch (e) { return modal('Cannot save', h('div', {class: 'err'}, e.message), [{label: 'OK'}]); }
+  if (!r.changed) { modal('No changes', h('div', {}, 'The config on disk already matches.'), [{label: 'OK'}]); return; }
+  const body = h('div', {},
+    r.valid ? h('div', {class: 'ok'}, '✓ Glance accepts this config.') : h('div', {class: 'err'}, '✗ Glance rejected this config:\n' + r.message),
+    diffView(r.diff));
+  const btns = [{label: 'Back'}];
+  if (r.valid) btns.push({label: 'Save & apply', cls: 'pri', fn: async close => {
+    try {
+      const s = await api('save', {base_hash: S.hash, model: model()});
+      close();
+      if (s.saved) setState(s.state);
+    } catch (e) { body.append(h('div', {class: 'err'}, e.message)); }
+  }});
+  modal('Review changes', body, btns);
+}
+
+async function history() {
+  const box = h('div', {class: 'hist'}, 'Loading…');
+  const close = modal('History', h('div', {}, h('div', {class: 'hint'}, 'A copy of glance.yml is kept before every save (last 60).'), box), [{label: 'Close'}]);
+  const items = await api('history');
+  box.replaceChildren();
+  if (!items.length) box.textContent = 'No backups yet.';
+  for (const it of items) {
+    const m = it.name.match(/(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)/);
+    const when = m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}` : it.name;
+    box.append(h('div', {}, h('span', {}, when), h('button', {onclick: async () => {
+      if (dirty && !confirm('Discard your unsaved changes?')) return;
+      try {
+        const r = await api('restore', {name: it.name, dry_run: true});
+        close();
+        const body = h('div', {}, r.valid ? h('div', {class: 'ok'}, '✓ Valid. Changes relative to the current config:') : h('div', {class: 'err'}, '✗ ' + r.message), diffView(r.diff || '(identical)'));
+        const btns = [{label: 'Cancel'}];
+        if (r.valid) btns.push({label: 'Restore', cls: 'pri', fn: async c => { const s = await api('restore', {name: it.name}); c(); if (s.saved) setState(s.state); }});
+        modal('Restore ' + when, body, btns);
+      } catch (e) { alert(e.message); }
+    }}, 'Restore…')));
+  }
+}
+
+async function load() {
+  try { setState(await api('config')); }
+  catch (e) { $('#status').textContent = e.message; }
+}
+$('#btn-save').onclick = reviewSave;
+$('#btn-hist').onclick = history;
+$('#btn-discard').onclick = () => { if (confirm('Discard unsaved changes?')) load(); };
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+load();
+</script>
+</body>
+</html>

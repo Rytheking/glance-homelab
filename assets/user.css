@@ -1,0 +1,69 @@
+/* Shared styles for the main and work dashboards (served from the assets path). */
+.gl-label { font-size: var(--font-size-h6); color: var(--color-text-subdue); text-transform: uppercase; letter-spacing: .05em; margin: 14px 0 6px; }
+.gl-label:first-child { margin-top: 0; }
+.gl-row { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--color-separator); }
+.gl-row:last-child { border-bottom: 0; }
+.gl-row > .gl-grow { flex: 1; min-width: 0; }
+.gl-meta { flex: none; white-space: nowrap; font-size: var(--font-size-h6); color: var(--color-text-subdue); }
+.gl-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* build/pipeline status dot */
+.gl-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--color-text-subdue); }
+.gl-dot.st-successful { background: var(--color-positive); }
+.gl-dot.st-failed, .gl-dot.st-error { background: var(--color-negative); }
+.gl-dot.st-running { background: var(--color-primary); animation: gl-pulse 1.2s ease-in-out infinite; }
+.gl-dot.st-stopped { background: var(--color-text-subdue); opacity: .5; }
+@keyframes gl-pulse { 50% { opacity: .3; } }
+
+/* stat strip */
+.gl-stats { display: flex; gap: 18px; margin-bottom: 8px; }
+.gl-stats > div { display: flex; flex-direction: column; }
+.gl-stats .v { font-size: var(--font-size-h3); color: var(--color-text-highlight); line-height: 1.2; }
+.gl-stats .k { font-size: var(--font-size-h6); color: var(--color-text-subdue); }
+
+/* time bars */
+.gl-bar { display: grid; grid-template-columns: 62px 1fr 46px; align-items: center; gap: 8px; margin: 5px 0; font-size: var(--font-size-h6); }
+.gl-bar .track { height: 6px; border-radius: 3px; background: var(--color-widget-background-highlight); overflow: hidden; }
+.gl-bar .fill { height: 100%; background: var(--color-primary); border-radius: 3px; }
+.gl-bar .pct { text-align: right; color: var(--color-text-highlight); }
+
+/* countdown */
+.gl-count { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--color-separator); }
+.gl-count .big { font-size: var(--font-size-h1); color: var(--color-primary); line-height: 1; }
+
+/* poster rows (Jellyfin / Seerr) */
+.gl-posters { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.gl-poster { flex: none; width: 92px; position: relative; }
+.gl-poster img { width: 92px; height: 138px; object-fit: cover; border-radius: 5px; background: var(--color-widget-background-highlight); display: block; }
+.gl-poster .t { font-size: var(--font-size-h6); color: var(--color-text-highlight); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl-poster .s { font-size: var(--font-size-h6); color: var(--color-text-subdue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl-poster .prog { height: 3px; background: var(--color-widget-background-highlight); border-radius: 2px; margin-top: 3px; }
+.gl-poster .prog > div { height: 100%; background: var(--color-primary); border-radius: 2px; }
+
+/* small inline buttons (Seerr approve/decline) */
+.gl-btn { font: inherit; font-size: var(--font-size-h6); padding: 2px 8px; border-radius: 4px; cursor: pointer; border: 1px solid var(--color-separator); background: var(--color-widget-background-highlight); color: var(--color-text-highlight); }
+.gl-btn.ok:hover { border-color: var(--color-positive); color: var(--color-positive); }
+.gl-btn.no:hover { border-color: var(--color-negative); color: var(--color-negative); }
+
+/* On This Day */
+.gl-otd .yr { flex: none; width: 42px; color: var(--color-primary); font-size: var(--font-size-h6); }
+
+/* Todoist complete button (Focus + Work) */
+.gl-check { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--color-text-subdue); background: transparent; padding: 0; cursor: pointer; transform: translateY(1px); position: relative; transition: background .15s; }
+.gl-check:hover { background: color-mix(in srgb, currentColor 25%, transparent); }
+.gl-check:hover::after { content: "✓"; position: absolute; inset: -3px 0 0 0; font-size: 10px; line-height: 14px; text-align: center; color: var(--color-text-highlight); }
+.gl-check:disabled { opacity: .4; cursor: wait; }
+
+/* comics + cards */
+.gl-comic img { width: 100%; height: auto; border-radius: var(--border-radius); display: block; background: #fff; }
+.gl-meal { position: relative; border-radius: 8px; overflow: hidden; background: var(--color-widget-background-highlight); }
+.gl-meal img { width: 100%; height: 150px; object-fit: cover; display: block; }
+.gl-meal .cap { padding: 8px 10px; }
+.gl-meal .tag { position: absolute; top: 8px; left: 8px; background: var(--color-widget-background); padding: 2px 8px; border-radius: 4px; font-size: var(--font-size-h6); color: var(--color-primary); text-transform: uppercase; letter-spacing: .05em; }
+
+/* release-type badge on movie posters (Media page) */
+.gl-rel { position: absolute; top: 4px; left: 4px; font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 3px; color: #111; text-transform: uppercase; letter-spacing: .04em; }
+.gl-rel.theaters { background: hsl(40 90% 62%); }
+.gl-rel.digital { background: hsl(200 80% 65%); }
+.gl-rel.bluray { background: hsl(265 70% 72%); }
+@media (prefers-reduced-motion: reduce) { .gl-dot.st-running { animation: none; } }

@@ -1,0 +1,13 @@
+# Only the reverse proxy and this host may reach the dashboard ports.
+# Installed as /etc/nftables.d/glance.nft and included from /etc/nftables.conf.
+# Edit PROXY and SELF for your network.
+define PROXY = 192.168.1.2
+define SELF = 192.168.1.3
+table inet glance {
+	chain input {
+		type filter hook input priority filter - 1; policy accept;
+		tcp dport { 5008, 5009, 8080, 8082 } iif "lo" accept
+		tcp dport { 5008, 5009, 8080, 8082 } ip saddr { $PROXY, $SELF } accept
+		tcp dport { 5008, 5009, 8080, 8082 } drop
+	}
+}

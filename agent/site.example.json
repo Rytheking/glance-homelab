@@ -1,0 +1,120 @@
+{
+ "domain": "example.com",
+ "timezone": "America/Denver",
+ "home": {
+  "latlon": [
+   40.015,
+   -105.2705
+  ],
+  "aircraft_radius_nm": 35
+ },
+ "cloudflare_access_team": "your-team",
+ "proxy_ip": "192.168.1.2",
+ "dashboards": {
+  "main": "https://glance.example.com",
+  "work": "https://work.example.com"
+ },
+ "lan": {
+  "home_assistant": "http://192.168.1.10:8123",
+  "mealie": "http://192.168.1.20:9925",
+  "karakeep": "http://192.168.1.21:3000",
+  "jellyfin": "http://192.168.1.30:8096",
+  "seerr": "http://192.168.1.31:5055",
+  "arr_host": "192.168.1.31",
+  "mortgage_rates": ""
+ },
+ "public": {
+  "mealie": "mealie",
+  "karakeep": "karakeep",
+  "jellyfin": "jellyfin",
+  "seerr": "seer"
+ },
+ "critical": [
+  [
+   "Proxmox",
+   "https://192.168.1.5:8006/api2/json/version"
+  ],
+  [
+   "Home Assistant",
+   "http://192.168.1.10:8123/"
+  ],
+  [
+   "Jellyfin",
+   "http://192.168.1.30:8096/System/Info/Public"
+  ]
+ ],
+ "tunnel_check": "https://jellyfin.example.com/System/Info/Public",
+ "service_categories": [
+  "Media",
+  "Home",
+  "Infrastructure"
+ ],
+ "services": [
+  {
+   "cat": "Media",
+   "name": "Jellyfin",
+   "public": "jellyfin",
+   "lan": "192.168.1.30:8096",
+   "probe": "/System/Info/Public",
+   "icon": "si:jellyfin"
+  },
+  {
+   "cat": "Home",
+   "name": "Home Assistant",
+   "public": "homeassistant",
+   "lan": "192.168.1.10:8123",
+   "probe": "/",
+   "icon": "si:homeassistant"
+  },
+  {
+   "cat": "Home",
+   "name": "ESPHome",
+   "lan": "192.168.1.20:6052",
+   "probe": "/",
+   "icon": "si:esphome"
+  },
+  {
+   "cat": "Infrastructure",
+   "name": "Proxmox",
+   "public": "proxmox",
+   "lan": "192.168.1.5:8006",
+   "probe": "/api2/json/version",
+   "icon": "si:proxmox"
+  }
+ ],
+ "todoist_work_root": "Work",
+ "work_email": "you@work.example",
+ "home_assistant": {
+  "climate": "climate.my_ecobee",
+  "garage": "cover.garage_garage_door_garage_door",
+  "people": [
+   {
+    "person": "person.alex",
+    "gps": "device_tracker.alex_phone"
+   }
+  ],
+  "rooms": [
+   [
+    "Office",
+    "office"
+   ],
+   [
+    "Bedroom",
+    "bedroom"
+   ],
+   [
+    "Dining",
+    "dining_room"
+   ]
+  ],
+  "thermostat_temp": "sensor.my_ecobee_current_temperature",
+  "printer": "p1s_SERIAL",
+  "dinner_calendar": "calendar.mealie_dinner",
+  "grocery_todo": "todo.mealie_groceries",
+  "nas_update_hint": "mynas",
+  "speedtest_prefix": "my_network",
+  "energy_prefix": "vue3",
+  "hvac_circuit": 2
+ },
+ "_readme": "Copy to site.json and edit. Not in git. Secrets go in /etc/glance-agent.env, never here."
+}

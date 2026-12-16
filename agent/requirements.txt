@@ -1,0 +1,4 @@
+PyJWT>=2.6
+cryptography>=38
+icalendar>=5
+recurring-ical-events>=2

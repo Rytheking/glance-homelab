@@ -1,0 +1,25 @@
+# Glance binary and old copies
+/glance
+/glance.new
+/glance.bak*
+*.bak*
+/backups/
+.glance-editor-check.yml
+
+# Private per-install files (see examples/ and *.example)
+/private/
+/agent/site.json
+/agent/countdowns.json
+/agent/pve-root-ca.pem
+.env
+*.env
+!env/*.env.example
+
+# Runtime data written by other jobs
+/agent/nas-shares.json
+/agent/selfhosted-updates.json
+
+# Python / editor state
+/agent/venv/
+__pycache__/
+/editor/history/

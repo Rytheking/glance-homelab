@@ -1,0 +1,211 @@
+theme:
+  background-color: 240 21 15
+  contrast-multiplier: 1.2
+  primary-color: 217 92 83
+  positive-color: 115 54 76
+  negative-color: 347 70 65
+  custom-css-file: /assets/user.css
+
+server:
+  host: 0.0.0.0
+  port: 8082
+  assets-path: /opt/glance/assets
+
+branding:
+  app-name: Work
+  hide-footer: true
+
+pages:
+  - name: Work
+    columns:
+      - size: small
+        widgets:
+          - type: clock
+            hour-format: 12h
+            timezones:
+              - timezone: America/Denver
+                label: ${HOME_CITY}
+              - timezone: America/New_York
+                label: Eastern
+              - timezone: America/Los_Angeles
+                label: Pacific
+
+          - type: custom-api
+            title: Time
+            cache: 1m
+            url: http://localhost:5008/clock
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              {{ range .JSON.Array "bars" }}
+              <div class="gl-bar"><span class="color-subdue">{{ .String "name" }}</span><div class="track"><div class="fill" style="width:{{ .Float "pct" }}%"></div></div><span class="pct">{{ printf "%.0f" (.Float "pct") }}%</span></div>
+              {{ end }}
+              {{ range .JSON.Array "countdowns" }}
+              <div class="gl-count" data-popover-type="html" data-popover-position="above">
+                <div data-popover-html><div class="size-h6">{{ .String "date" }}<br>{{ .String "weeks" }} weeks · {{ .Int "weekdays" }} weekdays{{ if .String "note" }}<br><span class="color-subdue">{{ .String "note" }}</span>{{ end }}</div></div>
+                {{ if .Bool "now" }}<span class="big">now</span>{{ else }}<span class="big">{{ .Int "days" }}</span><span class="color-subdue">days</span>{{ end }}
+                <span class="color-highlight" style="margin-left:auto">{{ .String "name" }}</span>
+              </div>
+              {{ end }}
+              {{ end }}
+
+          - type: custom-api
+            title: Today in Todoist
+            cache: 2m
+            url: http://localhost:5008/tasks/work
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              {{ $t := .JSON.Array "work.items" }}
+              <div class="flex justify-between items-baseline" style="margin-bottom:8px">
+                <span class="size-h5 color-subdue">{{ .JSON.Int "work.count" }} for today{{ if gt (.JSON.Int "work.overdue") 0 }} · <span class="color-negative">{{ .JSON.Int "work.overdue" }} overdue</span>{{ end }}</span>
+                <a class="size-h6 color-primary" href="https://app.todoist.com/app/today" target="_blank" rel="noreferrer">Todoist</a>
+              </div>
+              {{ if eq (len $t) 0 }}<p class="color-positive">No work tasks due</p>{{ end }}
+              <ul class="list collapsible-container" data-collapse-after="8">
+              {{ range $t }}
+                <li style="display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--color-separator)">
+                  <button class="gl-check" title="Complete" data-id="{{ .String "id" }}" style="border-color:{{ if eq (.Int "p") 1 }}hsl(0 75% 62%){{ else if eq (.Int "p") 2 }}hsl(32 90% 58%){{ else if eq (.Int "p") 3 }}hsl(215 85% 65%){{ else }}var(--color-text-subdue){{ end }}" onclick="var b=this;b.disabled=true;fetch('/_agent/todoist/'+b.dataset.id+'/close',{method:'POST',redirect:'manual'}).then(function(r){if(r.status===204){var li=b.closest('li');li.style.transition='opacity .3s';li.style.opacity='0';setTimeout(function(){li.remove()},300)}else{b.disabled=false;b.title='Failed ('+r.status+')'}}).catch(function(){b.disabled=false})"></button>
+                  <a href="{{ .String "url" }}" target="_blank" rel="noreferrer" class="color-highlight" style="flex:1">{{ .String "content" }}</a>
+                  <span class="size-h6 color-subdue" style="flex:none;text-align:right;white-space:nowrap">{{ if .Bool "overdue" }}<span class="color-negative">{{ .String "late" }}</span> · {{ end }}{{ if .String "time" }}{{ .String "time" }} · {{ end }}{{ .String "project" }}</span>
+                </li>
+              {{ end }}
+              </ul>
+              {{ else }}<p class="color-negative">Todoist unavailable</p>{{ end }}
+
+      - size: full
+        widgets:
+          - type: custom-api
+            title: Meetings
+            cache: 2m
+            url: http://localhost:5008/workcal
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              {{ if .JSON.Exists "next.title" }}
+                <div style="padding:12px 14px;border-radius:8px;background:var(--color-widget-background-highlight);border-left:4px solid {{ if .JSON.Bool "next.now" }}var(--color-positive){{ else if .JSON.Bool "next.soon" }}var(--color-primary){{ else }}var(--color-text-subdue){{ end }};margin-bottom:12px">
+                  <div class="size-h6 color-subdue" style="text-transform:uppercase;letter-spacing:.05em">{{ if .JSON.Bool "next.now" }}Happening now{{ else }}Next · in {{ .JSON.String "next.in_txt" }}{{ end }}</div>
+                  <div class="flex justify-between items-center gap-10">
+                    <span class="size-h3 color-highlight">{{ .JSON.String "next.title" }}</span>
+                    {{ if .JSON.String "next.link" }}<a class="color-primary" href="{{ .JSON.String "next.link" }}" target="_blank" rel="noreferrer">Join</a>{{ end }}
+                  </div>
+                  <div class="size-h6 color-subdue">{{ .JSON.String "next.start" }} – {{ .JSON.String "next.end" }}</div>
+                </div>
+              {{ else }}
+                <p class="color-positive" style="margin-bottom:10px">No more meetings today</p>
+              {{ end }}
+              <ul class="list list-gap-4">
+              {{ range .JSON.Array "today" }}
+                <li class="flex justify-between gap-10 {{ if .Bool "past" }}color-subdue{{ end }}" style="{{ if .Bool "past" }}opacity:.55{{ end }}">
+                  <span>{{ if .Bool "now" }}<span class="color-positive">●</span> {{ end }}{{ .String "title" }}</span>
+                  <span class="size-h6" style="white-space:nowrap">{{ if .Bool "allday" }}all day{{ else }}{{ .String "start" }}–{{ .String "end" }}{{ end }}{{ if and (.String "link") (not (.Bool "past")) }} · <a class="color-primary" href="{{ .String "link" }}" target="_blank" rel="noreferrer">join</a>{{ end }}</span>
+                </li>
+              {{ end }}
+              </ul>
+              {{ $u := .JSON.Array "upcoming" }}
+              {{ if gt (len $u) 0 }}
+              <div class="size-h6 color-subdue" style="margin:12px 0 4px;text-transform:uppercase;letter-spacing:.05em">Coming up</div>
+              <ul class="list list-gap-2">
+              {{ range $u }}<li class="flex justify-between gap-10 size-h6"><span>{{ .String "title" }}</span><span class="color-subdue" style="white-space:nowrap">{{ .String "day" }}{{ if not (.Bool "allday") }} {{ .String "start" }}{{ end }}</span></li>{{ end }}
+              </ul>
+              {{ end }}
+              {{ else }}<p class="color-negative">Work calendar unavailable</p>{{ end }}
+
+          - type: custom-api
+            title: Pull requests
+            cache: 2m
+            url: http://localhost:5008/bitbucket
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              <div class="flex justify-between items-baseline" style="margin-bottom:6px">
+                <span class="size-h6 {{ if gt (.JSON.Int "counts.review") 0 }}color-primary{{ else }}color-subdue{{ end }}" style="text-transform:uppercase;letter-spacing:.05em">Waiting on your review · {{ .JSON.Int "counts.review" }}</span>
+                <a class="size-h6 color-primary" href="https://bitbucket.org/${BITBUCKET_WORKSPACE}/workspace/pull-requests/" target="_blank" rel="noreferrer">All PRs</a>
+              </div>
+              {{ if eq (.JSON.Int "counts.review") 0 }}<p class="size-h6 color-positive">Nothing to review</p>{{ end }}
+              <ul class="list collapsible-container" data-collapse-after="6">
+              {{ range .JSON.Array "review" }}
+                <li class="gl-row" data-popover-type="html" data-popover-position="above">
+                  <div data-popover-html><div class="size-h6"><b>{{ .String "repo" }} #{{ .Int "id" }}</b><br>{{ .String "branch" }}<br>Build: {{ if .String "build" }}{{ .String "build" }}{{ else }}none{{ end }} · {{ .Int "approvals" }} approvals · {{ .Int "comments" }} comments</div></div>
+                  {{ if .String "build" }}<a href="{{ .String "build_url" }}" target="_blank" rel="noreferrer" title="build {{ .String "build" }}"><span class="gl-dot st-{{ .String "build" }}"></span></a>{{ else }}<span class="gl-dot" style="opacity:.2"></span>{{ end }}
+                  <a href="{{ .String "url" }}" target="_blank" rel="noreferrer" class="color-highlight gl-grow">{{ if .Bool "draft" }}<span class="color-subdue">[draft]</span> {{ end }}{{ .String "title" }}</a>
+                  <span class="gl-meta">{{ .String "author" }} · {{ .String "repo" }} #{{ .Int "id" }} · {{ .String "ago" }}</span>
+                </li>
+              {{ end }}
+              </ul>
+              <div class="gl-label">Yours · {{ .JSON.Int "counts.mine" }} open</div>
+              <ul class="list collapsible-container" data-collapse-after="6">
+              {{ range .JSON.Array "mine" }}
+                <li class="gl-row" data-popover-type="html" data-popover-position="above">
+                  <div data-popover-html><div class="size-h6"><b>{{ .String "repo" }} #{{ .Int "id" }}</b><br>{{ .String "branch" }}<br>Build: {{ if .String "build" }}{{ .String "build" }}{{ else }}none{{ end }}{{ if .Int "tasks" }} · {{ .Int "tasks" }} open tasks{{ end }}</div></div>
+                  {{ if .String "build" }}<a href="{{ .String "build_url" }}" target="_blank" rel="noreferrer" title="build {{ .String "build" }}"><span class="gl-dot st-{{ .String "build" }}"></span></a>{{ else }}<span class="gl-dot" style="opacity:.2"></span>{{ end }}
+                  <a href="{{ .String "url" }}" target="_blank" rel="noreferrer" class="color-highlight gl-grow">{{ if .Bool "draft" }}<span class="color-subdue">[draft]</span> {{ end }}{{ .String "title" }}</a>
+                  <span class="gl-meta">{{ if .Bool "changes" }}<span class="color-negative">changes requested</span>{{ else if gt (.Int "approvals") 0 }}<span class="color-positive">✓ {{ .Int "approvals" }} approved</span>{{ else }}no approvals{{ end }}{{ if gt (.Int "comments") 0 }} · {{ .Int "comments" }} comments{{ end }} · {{ .String "repo" }} · {{ .String "ago" }}</span>
+                </li>
+              {{ end }}
+              </ul>
+              {{ else }}<p class="color-negative">Bitbucket unavailable</p>{{ end }}
+
+          - type: custom-api
+            title: Pipelines
+            cache: 2m
+            url: http://localhost:5008/bitbucket
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              <div class="gl-stats">
+                <div><span class="v">{{ .JSON.Int "pipe_stats.runs24" }}</span><span class="k">runs 24h</span></div>
+                <div><span class="v {{ if gt (.JSON.Int "pipe_stats.failed24") 0 }}color-negative{{ end }}">{{ .JSON.Int "pipe_stats.failed24" }}</span><span class="k">failed 24h</span></div>
+                <div><span class="v {{ if gt (.JSON.Int "pipe_stats.running") 0 }}color-primary{{ end }}">{{ .JSON.Int "pipe_stats.running" }}</span><span class="k">running</span></div>
+              </div>
+              <ul class="list collapsible-container" data-collapse-after="5">
+              {{ range .JSON.Array "pipelines" }}
+                <li class="gl-row" data-popover-type="html" data-popover-position="above">
+                  <div data-popover-html><div class="size-h6"><b>{{ .String "repo" }} · run #{{ .Int "n" }}</b><br>{{ .String "branch" }}<br>{{ .String "state" }} · {{ .Int "mins" }} min · {{ .String "who" }}</div></div>
+                  <span class="gl-dot st-{{ .String "state" }}"></span>
+                  <a href="{{ .String "url" }}" target="_blank" rel="noreferrer" class="gl-grow gl-ellipsis {{ if .Bool "mine" }}color-highlight{{ end }}">{{ .String "repo" }} · {{ if .Int "pr" }}PR #{{ .Int "pr" }}{{ else }}{{ .String "branch" }}{{ end }}</a>
+                  <span class="gl-meta">{{ .String "who" }} · {{ if eq (.String "state") "running" }}running{{ else }}{{ .Int "mins" }}m{{ end }} · {{ .String "ago" }}</span>
+                </li>
+              {{ else }}<li class="color-subdue">No recent runs</li>
+              {{ end }}
+              </ul>
+              {{ else }}<p class="color-negative">Bitbucket unavailable</p>{{ end }}
+
+      - size: small
+        widgets:
+          # your own links; template in examples/work-bookmarks.yml
+          - $include: private/work-bookmarks.yml
+
+          - type: custom-api
+            title: Jira
+            cache: 5m
+            url: http://localhost:5008/jira
+            template: |
+              {{ if .JSON.Bool "ok" }}
+              {{ range .JSON.Array "boards" }}
+                <div style="margin-bottom:12px">
+                  <div class="flex justify-between items-baseline">
+                    <a class="color-highlight" href="{{ .String "url" }}" target="_blank" rel="noreferrer">{{ .String "name" }} <span class="size-h6 color-subdue">{{ .String "key" }}</span></a>
+                  </div>
+                  <div class="size-h6 color-subdue">{{ .Int "n_doing" }} in progress · {{ .Int "n_todo" }} open · <span class="{{ if gt (.Int "n_done") 0 }}color-positive{{ end }}">{{ .Int "n_done" }} done this week</span></div>
+                  {{ range .Array "doing" }}<div class="size-h6" style="margin-top:3px"><a class="color-primary-if-not-visited" href="{{ .String "url" }}" target="_blank" rel="noreferrer" style="font-family:monospace">{{ .String "key" }}</a> {{ .String "summary" }}</div>{{ end }}
+                </div>
+              {{ end }}
+              {{ else }}<p class="color-negative">Jira unavailable</p>{{ end }}
+
+          - type: custom-api
+            title: Vendor status
+            cache: 5m
+            url: https://bitbucket.status.atlassian.com/api/v2/status.json
+            subrequests:
+              jira:
+                url: https://jira-software.status.atlassian.com/api/v2/status.json
+              github:
+                url: https://www.githubstatus.com/api/v2/status.json
+              openai:
+                url: https://status.openai.com/api/v2/status.json
+              anthropic:
+                url: https://status.anthropic.com/api/v2/status.json
+            template: |
+              <ul class="list list-gap-4">
+                <li class="flex justify-between"><span>Bitbucket</span>{{ $i := .JSON.String "status.indicator" }}<span class="{{ if eq $i "none" }}color-positive{{ else if eq $i "minor" }}color-primary{{ else }}color-negative{{ end }}">{{ .JSON.String "status.description" }}</span></li>
+              <li class="flex justify-between"><span>Jira</span>{{ $s := .Subrequest "jira" }}{{ $i := $s.JSON.String "status.indicator" }}<span class="{{ if eq $i "none" }}color-positive{{ else if eq $i "minor" }}color-primary{{ else }}color-negative{{ end }}">{{ $s.JSON.String "status.description" }}</span></li>
+              <li class="flex justify-between"><span>GitHub</span>{{ $s := .Subrequest "github" }}{{ $i := $s.JSON.String "status.indicator" }}<span class="{{ if eq $i "none" }}color-positive{{ else if eq $i "minor" }}color-primary{{ else }}color-negative{{ end }}">{{ $s.JSON.String "status.description" }}</span></li>
+              <li class="flex justify-between"><span>OpenAI</span>{{ $s := .Subrequest "openai" }}{{ $i := $s.JSON.String "status.indicator" }}<span class="{{ if eq $i "none" }}color-positive{{ else if eq $i "minor" }}color-primary{{ else }}color-negative{{ end }}">{{ $s.JSON.String "status.description" }}</span></li>
+              <li class="flex justify-between"><span>Anthropic</span>{{ $s := .Subrequest "anthropic" }}{{ $i := $s.JSON.String "status.indicator" }}<span class="{{ if eq $i "none" }}color-positive{{ else if eq $i "minor" }}color-primary{{ else }}color-negative{{ end }}">{{ $s.JSON.String "status.description" }}</span></li>
+              </ul>

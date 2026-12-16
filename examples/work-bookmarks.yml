@@ -1,0 +1,15 @@
+- type: bookmarks
+  groups:
+    - title: Code & tickets
+      links:
+        - title: Pull requests
+          url: https://bitbucket.org/your-workspace/workspace/overview/
+          icon: si:bitbucket
+        - title: Sprint board
+          url: https://your-site.atlassian.net/jira/software/projects/KEY/boards/1
+          icon: si:jira
+    - title: Google
+      links:
+        - title: Gmail
+          url: https://mail.google.com/mail/u/?authuser=you@work.example
+          icon: si:gmail
